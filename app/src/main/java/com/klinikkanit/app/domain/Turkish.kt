@@ -35,6 +35,11 @@ object TranslationCheck {
             "(?<!olum)(?<!kesinti)s[ıiuü]z(?!l[ıi]k oran)|m[ae]z|(?<!ta)m[ae]m[ae]|m[ae]d[ıi](?:r|lar|ler|ğ\\p{L}*)?(?!\\p{L})|" +
             "m[ae]m[ıi]ş|m[ae]y[ae](?:n|c|r)|m[ıiuü]yor|m[ae]d[ae]n|engel|yasak|inferior",
     )
+    /** "no agent reduced mortality": olumsuzluk öznededir, Türkçede yükleme geçmelidir. */
+    private val nobody = rx("\\b(?:no|neither|none of the) \\w+ (?:\\w+ly )?(?:reduc|increas|decreas|improv|lower|affect|show|achiev|alter|chang)\\w*ed\\b")
+    private val nobodyTurkish = rx("hiçbir|m[ae]d[ıi]|m[ae]m[ıi]ş|m[ae]m[ae]kte|değil")
+    private fun balanced(text: String) = text.count { it == '(' } == text.count { it == ')' } && text.count { it == '[' } == text.count { it == ']' }
+
     private val noDifference = rx("\\bno (?:\\w+ ){0,2}(?:difference|effect|increase|decrease|reduction|association|benefit|evidence)")
     private val doubleNegative = rx("\\byok\\b(?! ?(?:tu|tur)).*m[ae]d[ıi](?!\\p{L})")
 
@@ -43,7 +48,7 @@ object TranslationCheck {
         "\\b(not|cannot|no|none|never|without|avoid\\w*|against|contraindicat\\w*|neither|nor|non\\w*|un\\w+|in(?:suffic|adequa|effect|eligib|consist|conclus|capab|toler|complete)\\w*|" +
             "ir\\w+ible|dis\\w+|fail\\w*|lack\\w*|absen\\w*|prevent\\w*|rare\\w*|refractory|only|few|except|unless|however|limited|remain\\w*|before|until|rather|instead|free|similar|although)\\b|n't\\b",
     )
-    private val strongNegativeTurkish = rx("m[ae]d[ıi](?:lar|ler|ğ\\p{L}*)?(?!\\p{L})|m[ae]m[ıi]ş|(?<!ta)m[ae]m[ae]l[ıi]|[ae]m[ae]y[ae]|m[ae]z(?!\\p{L})|değil")
+    private val strongNegativeTurkish = rx("m[ae]d[ıi](?:lar|ler|ğ\\p{L}*)?(?!\\p{L})|m[ae]m[ıi]ş|(?<!ta)m[ae]m[ae]l[ıi]|[ae]m[ae]y[ae]|m[ae]z(?!\\p{L})|değil|m[ae]y[ıi]n(?:[ıi]z)?(?!\\p{L})")
 
     /** Zıddıyla karışan veya cümlenin anlamını taşıyan terimler: İngilizcede varsa Türkçede de, yoksa Türkçede de olmamalıdır. */
     private val paired = listOf(
@@ -104,6 +109,8 @@ object TranslationCheck {
         if (units.values.any { it.findAll(source).count() != it.findAll(translated).count() }) add("birimler özgün metinle aynı değil")
         if (negativeSource.containsMatchIn(source) && !negativeTurkish.containsMatchIn(translated)) add("olumsuzluk ifadesi kaybolmuş olabilir")
         if (noDifference.containsMatchIn(source) && doubleNegative.containsMatchIn(translated)) add("çift olumsuzluk anlamı tersine çevirmiş olabilir")
+        if (none { it.startsWith("olumsuzluk") } && nobody.containsMatchIn(source) && !nobodyTurkish.containsMatchIn(translated)) add("olumsuzluk ifadesi kaybolmuş olabilir")
+        if (balanced(source) && !balanced(translated)) add("parantezler bozulmuş")
         if (!anyNegativeSource.containsMatchIn(source) && strongNegativeTurkish.containsMatchIn(translated)) add("özgün metinde olmayan bir olumsuzluk eklenmiş olabilir")
         lostTerms(source, translated).takeIf { it.isNotEmpty() }?.let { add("terim değişmiş olabilir: ${it.joinToString()}") }
         val up = upSource.containsMatchIn(source)
@@ -113,6 +120,12 @@ object TranslationCheck {
         if ((up && !turkishUp) || (down && !turkishDown)) add("artış/azalış yönü değişmiş veya kaybolmuş olabilir")
         if (source.length > 60 && translated.length !in source.length / 3..source.length * 5 / 2) add("çeviri eksik veya fazla olabilir")
     }
+
+    /**
+     * Parantez dışında birden çok sayı taşıyan cümle ("842 in the finerenone group and 1024 in the placebo group"):
+     * motor sayıları korurken gruplarını karıştırabiliyor ve bu, sayı karşılaştırmasıyla anlaşılamıyor.
+     */
+    fun comparesNumbers(source: String): Boolean = numbers(source.replace(Regex("[(\\[][^()\\[\\]]*[)\\]]"), " ")).size >= 2
 
     /** Ondalık ve binlik ayırıcı farkı (0.72 / 0,72 · 4,304 / 4.304 / 4304) sayı değişikliği sayılmaz; 1.5 → 15 sayılır. */
     fun numbers(text: String): List<String> {

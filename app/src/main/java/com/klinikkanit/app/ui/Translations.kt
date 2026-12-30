@@ -106,7 +106,7 @@ class TranslationStore(private val scope: CoroutineScope, private val engine: ()
         if (translated == null) {
             Translated(source, listOf("bu cümle çevrilemedi"))
         } else {
-            Translated(translated, TranslationCheck.warnings(source, translated), showSource = rough && DoseExtractor.containsDose(source))
+            Translated(translated, TranslationCheck.warnings(source, translated), showSource = rough && (DoseExtractor.containsDose(source) || TranslationCheck.comparesNumbers(source)))
         }
 }
 

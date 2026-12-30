@@ -20,6 +20,8 @@ class RealTranslationTest {
         flagged("There is insufficient evidence to recommend for or against intravenous bicarbonate.", "İntravenöz bikarbonata karşı tavsiye edilecek kanıtlar yoktur.")
         flagged("No difference in potassium reduction was detected.", "Potasyum azaltma farkı yok olarak tanımlanmadı.")
         flagged("All MRAs increased hyperkalaemia versus placebo.", "Tüm MRA'lar plaseboya karşı hiperkalemi.")
+        flagged("Finerenone reduced hospitalization, while no agent significantly reduced mortality and hyperkalaemia risk increased.", "Finerenone hastaneye yatışı azalttı, ajan yoktu, mortalite ve hiperkalemi riski arttı.")
+        flagged("Agonists (0.88, 0.82 to 0.93; high certainty) reduce death.", "Agonistler (0.88, 0.82) 0.93; yüksek kesinlik) ölümü azaltır.")
         flagged("(95% CI: 1.88-2.27) was observed.", "(%95 GA: 1.88-277) gözlendi.")
     }
 
@@ -42,6 +44,17 @@ class RealTranslationTest {
     @Test fun `kanit duzeyi parantezi tablodan cevrilir`() = runBlocking {
         val result = MachineTranslation.translate("Insulin is recommended (weak recommendation, very low certainty of evidence).") { "İnsülin önerilir (Q1)." }
         assertEquals("İnsülin önerilir (koşullu/zayıf öneri, çok düşük kesinlikte kanıt).", result)
+    }
+
+    @Test fun `terimler ve yuzdeler duzeltilir`() {
+        assertEquals("Randomizasyonda, %78'i birinci basamak tedavi aldı (%2.9 vs. %1.4).", MachineTranslation.polish("Randomizasyonda,% 78'i ilk çizgi tedavi aldı (2.9% versus 1.4%).", ""))
+        assertEquals("Anlamlı olmayan etkiler ve advers olaylar.", MachineTranslation.polish("Anlamlı olmayan etkiler ve yan etkiler.", ""))
+        assertEquals("Tüm nedenlere bağlı mortalite azaldı.", MachineTranslation.polish("Genel mortalite azaldı.", ""))
+    }
+
+    @Test fun `gruplarin sayilari karsilastirilan cumlede ozgun metin acik kalir`() {
+        assertTrue(TranslationCheck.comparesNumbers("Events were 842 in the finerenone group and 1024 in the placebo group (rate ratio, 0.82)."))
+        assertEquals(false, TranslationCheck.comparesNumbers("Finerenone reduced death (hazard ratio 0.87 [95% CI 0.76-0.98])."))
     }
 
     @Test fun `yer tutucu kaybolursa metin oldugu gibi cevrilir`() = runBlocking {

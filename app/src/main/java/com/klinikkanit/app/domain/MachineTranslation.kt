@@ -39,12 +39,11 @@ object MachineTranslation {
         Regex("\\bvs\\.?(?=\\s)") to "versus",
         Regex("\\be\\.?g\\.?,? ") to "for example ", Regex("\\bi\\.?e\\.?,? ") to "that is ",
         Regex("(?<=mg|mcg|g)/d\\b") to "/day",
-        rx("\\bfirst-line\\b") to "first choice", rx("\\bsecond-line\\b") to "second choice",
+        rx("\\binternists?\\b") to "internal medicine specialist",
         // Motor "for or against"ı yalnızca "karşı" diye çeviriyor; eş anlamlı, tarafsız biçimi verilir.
         rx("\\bto recommend for or against\\b") to "to make a recommendation about",
         rx("\\ball-cause (death|mortality)\\b") to "overall $1",
         rx("\\badverse events?\\b") to "side effects",
-        rx("\\bcardiac arrest\\b") to "heart arrest",
     )
 
     private fun mask(text: String): Masked {
@@ -115,10 +114,14 @@ object MachineTranslation {
         Regex("(?<=%9[05]) ?(?:CRI|CrI|Crı)\\b") to " inanılırlık aralığı",
         Regex("(?<=güven aralığı) [(\\[]CI[)\\]]") to "",
         rx("böbrek yaralanması") to "böbrek hasarı",
-        rx("yan etkileri") to "advers olayları", rx("yan etkiler") to "advers olaylar", rx("yan etki") to "advers olay",
+        rx("(?<!\\p{L})yan etkileri") to "advers olayları", rx("(?<!\\p{L})yan etkiler") to "advers olaylar", rx("(?<!\\p{L})yan etki") to "advers olay",
         rx("olumsuz (olay|etki)") to "advers $1",
         rx("\\buyuşturucu") to "ilaç",
-        rx("(?:ilk|birinci) (?:tercih|seçenek|seçim)") to "birinci basamak", rx("ikinci (?:tercih|seçenek|seçim)") to "ikinci basamak",
+        rx("(?:ilk|birinci) (?:çizgi|hat)(?!\\p{L})") to "birinci basamak", rx("ikinci (?:çizgi|hat)(?!\\p{L})") to "ikinci basamak",
+        rx("kalp tutuklu") to "kardiyak arrest olan", rx("kalp tutuksuz") to "kardiyak arrest olmayan",
+        rx("\\bversus\\b") to "vs.",
+        Regex("(?<![%\\d.,])(\\d+(?:[.,]\\d+)?) ?%(?! ?\\d)") to "%$1",
+        Regex("(?<=[\\p{L},;:])%(?=\\d)") to " %",
         rx("kalp (?:durması|tutuklaması|tutuklanması|krizi durması)") to "kardiyak arrest",
         rx("(?:genel|toplam) (ölüm|mortalite)") to "tüm nedenlere bağlı $1",
         rx("deri altı") to "subkutan",
@@ -129,6 +132,8 @@ object MachineTranslation {
     internal fun polish(text: String, source: String): String {
         val ratio = if (rx("odds ratio|\\bOR\\b").containsMatchIn(source) && !rx("rate ratio").containsMatchIn(source)) "odds oranı" else "hız oranı"
         val fixed = rx("oran(?:ı)? oranı|oranlar oranı").replace(text, ratio)
-        return polishing.fold(fixed) { current, (pattern, value) -> pattern.replace(current, value) }.trim()
+        val result = polishing.fold(fixed) { current, (pattern, value) -> pattern.replace(current, value) }.trim()
+        // Tablodan gelen küçük harfli karşılık cümle başına düşmüş olabilir.
+        return if (text.trim().firstOrNull()?.isUpperCase() == true) result.replaceFirstChar { it.titlecase(turkish) } else result
     }
 }

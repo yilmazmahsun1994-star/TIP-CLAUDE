@@ -20,7 +20,7 @@ interface TranslationEngine {
     /** Bir seferde [translate]'e verilecek en fazla cümle. */
     val batchSize: Int
 
-    /** Genel amaçlı motor: doz içeren cümlelerde özgün metin her zaman açık gösterilir. */
+    /** Genel amaçlı motor: doz içeren veya sayı karşılaştıran cümlelerde özgün metin her zaman açık gösterilir. */
     val rough: Boolean get() = false
 
     /** İlk kullanımda gereken hazırlık (model indirme). */

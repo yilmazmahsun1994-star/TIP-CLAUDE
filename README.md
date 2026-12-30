@@ -24,7 +24,7 @@ Yeni sürüm eskisinin üzerine kurulur. Artifact'ler 90 gün saklanır; süresi
 
 **Uydurma önleme:** Özet ve karşılaştırma ekranlarındaki cümleler kaynaktan seçilir; n, p, güven aralığı, NNT ve GRADE yalnızca metinde açıkça yazıyorsa gösterilir. Veri yoksa "doğrulanmış güncel veri bulunamadı" yazılır. Geri çekilmiş yayınlar özete alınmaz.
 
-**Türkçe çeviri:** Google ML Kit ile cihazda, ücretsiz yapılır; ilk aramada yaklaşık 30 MB'lık dil modeli iner. Etki büyüklüğü ve kanıt düzeyi kalıpları sabit tabloyla çevrilir. Her çeviri özgün cümleyle karşılaştırılır: sayı veya birim değişmişse, olumsuzluk kaybolmuşsa ya da artış/azalış yönü dönmüşse uyarı çıkar ve özgün cümle açık gösterilir. Bu denetim anlam hatalarının hepsini yakalamaz. Özgün cümle her kartta tek dokunuşla açılır; sağ üstteki düğme tüm ekranı İngilizceye çevirir.
+**Türkçe çeviri:** Google ML Kit ile cihazda, ücretsiz yapılır; ilk aramada yaklaşık 30 MB'lık dil modeli iner. Etki büyüklüğü ve kanıt düzeyi kalıpları sabit tabloyla çevrilir. Her çeviri özgün cümleyle karşılaştırılır: sayı veya birim değişmişse, olumsuzluk kaybolmuşsa ya da artış/azalış yönü dönmüşse uyarı çıkar ve özgün cümle açık gösterilir. Doz veren veya iki grubun sayılarını karşılaştıran cümlede özgün metin uyarı olmasa da açıktır. Bu denetim anlam hatalarının hepsini yakalamaz. Özgün cümle her kartta tek dokunuşla açılır; sağ üstteki düğme tüm ekranı İngilizceye çevirir.
 
 **Klinik Asistan** (sağ alttaki düğme):
 
