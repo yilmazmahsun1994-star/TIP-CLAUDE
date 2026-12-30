@@ -109,6 +109,7 @@ data class TaggedQuote(val quote: Quote, val tags: List<String>)
 
 enum class Agreement(val label: String) {
     CONSENSUS("Mutabakat"),
+    MAJORITY("Kısmi mutabakat: farklı değer de bildirilmiş"),
     CONFLICT("Çelişki / farklı değer"),
     PARTIAL("Uyumlu, ancak 3 kaynak eşiğinin altında"),
     SINGLE("Tek kaynak: çapraz doğrulanamadı"),
@@ -119,6 +120,8 @@ data class CrossCheck(
     val kind: Kind,
     val agreement: Agreement,
     val independentSources: Int,
+    /** Değer başına destekleyen bağımsız kaynak sayısı (ör. "10 mg: 6/7 kaynak"). */
+    val breakdown: List<String>,
     val claims: List<Claim>,
 ) {
     enum class Kind(val label: String) { DOSE("Doz"), OUTCOME("Etki yönü") }

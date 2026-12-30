@@ -42,21 +42,23 @@ object Sentences {
 object StatsExtractor {
     // Lancet ondalık ayırıcı olarak "·" kullanır; aralıklarda -, –, −, "to" ve virgül görülür.
     private const val NUM = "[-−–]?\\d+(?:[.,·]\\d+)*"
+
+    /** "GLP-1", "CHA2DS2" gibi adların içindeki rakamlar ölçüm değildir. */
+    private const val FREE = "(?<![A-Za-z\\d.·])(?<![A-Za-z][-–−])"
     private const val RANGE = "$NUM\\s*%?\\s*(?:-|–|−|—|to|,|;)\\s*$NUM\\s*%?"
 
     private val pValue = Regex("(?<![A-Za-z])[Pp](?:[ -]?values?)?(?:\\s+for\\s+[a-z -]{3,30}?)?\\s*(?:[<>=≤≥]|&lt;)\\s*0?[.·]\\d+")
 
-    private const val MEASURE = "(?:adjusted |pooled |summary |weighted |standardi[sz]ed |absolute |risk[- ])*" +
-        "(?:hazard ratios?|odds ratios?|risk ratios?|relative risks?|rate ratios?|risk differences?|mean differences?|win ratios?|" +
-        "a?HRs?|a?ORs?|a?RRs?|IRRs?|RDs?|S?MDs?|WMDs?)"
+    private const val MEASURE = "(?:(?i:adjusted |pooled |summary |weighted |standardi[sz]ed |absolute ))*" +
+        "(?:(?i:hazard ratios?|odds ratios?|risk ratios?|relative risks?|rate ratios?|risk differences?|mean differences?|win ratios?)|" +
+        "a?HRs?|a?ORs?|a?RRs?|IRRs?|RDs?|S?MDs?|WMDs?)" // kısaltmalar büyük harf: "or" bağlacı OR değildir
     private val effect = Regex(
         "\\b$MEASURE\\b[^.;()]{0,25}?[\\s:=,(\\[]$NUM\\s*%?[^.;]{0,20}?[;,]?\\s*" +
             "\\(?\\[?\\s*9[05](?:[.·]\\d)?\\s*%\\s*(?:CIs?|CrIs?|confidence intervals?|credible intervals?)" +
             "(?:\\s*[(\\[]\\s*CrI?\\s*[)\\]]|\\s*[(\\[]\\s*CI\\s*[)\\]])?\\s*[:,=]?\\s*[(\\[]?\\s*$RANGE",
-        RegexOption.IGNORE_CASE,
     )
     private val intervalOnly = Regex(
-        "$NUM\\s*%?[^.;()]{0,30}[(\\[]\\s*9[05]\\s*%\\s*(?:CI|CrI|confidence interval)(?:\\s*\\[CI])?\\s*[:,=]?\\s*$RANGE",
+        "$FREE$NUM\\s*%?[^.;()]{0,30}[(\\[]\\s*9[05]\\s*%\\s*(?:CI|CrI|confidence interval)(?:\\s*\\[CI])?\\s*[:,=]?\\s*$RANGE",
         RegexOption.IGNORE_CASE,
     )
 
@@ -65,19 +67,20 @@ object StatsExtractor {
             "[^.;\\d]{0,60}\\d+(?:[.·]\\d+)?(?:\\s*[(\\[][^)\\]]{0,60}[)\\]])?",
     )
 
-    private const val COUNT = "\\d{1,3}(?:[,  ]\\d{3})+|\\d+"
+    private const val COUNT = "(?<![A-Za-z\\d.·])(?<![A-Za-z][-–−])(?:\\d{1,3}(?:[,  ]\\d{3})+|\\d+)"
+    private const val WORDS = "(?:(?!(?:or|and|to|for|from|of|in|potential|RA|RAs)\\b)[A-Za-z-]+\\s+)"
     private const val PEOPLE = "(?:patients?|participants?|adults?|children|infants?|subjects?|individuals?|women|men|persons?|people)"
     private val sampleStrong = Regex(
-        "(?i)\\b(?:$COUNT)\\s+(?:[a-z-]+\\s+){0,4}?$PEOPLE\\b[^.;]{0,40}\\b(?:were|underwent|was)\\s+(?:randomly|randomi[sz]ed|enrolled|included|recruited|assigned|analy[sz]ed)" +
-            "|\\b(?:randomi[sz]ed|enrolled|included|recruited|randomly assigned|assigned|involving|comprising|with|totaling|totalling|total of|data from|we analy[sz]ed)\\s+(?:a total of\\s+)?(?:$COUNT)\\s+(?:[a-z-]+\\s+){0,4}?$PEOPLE\\b" +
-            "|\\b(?:trials?|studies|RCTs)\\s*[(\\[,:]?\\s*(?:and|with|involving|including|enrolling|comprising)?\\s*\\(?(?:$COUNT)\\s+(?:[a-z-]+\\s+){0,3}?$PEOPLE\\b",
+        "(?i)\\b(?:$COUNT)\\s+$WORDS{0,4}?$PEOPLE\\b[^.;]{0,40}\\b(?:were|underwent|was)\\s+(?:randomly|randomi[sz]ed|enrolled|included|recruited|assigned|analy[sz]ed)" +
+            "|\\b(?:randomi[sz]ed|enrolled|included|recruited|randomly assigned|assigned|involving|comprising|with|totaling|totalling|total of|data from|we analy[sz]ed)\\s+(?:a total of\\s+)?(?:$COUNT)\\s+$WORDS{0,4}?$PEOPLE\\b" +
+            "|\\b(?:trials?|studies|RCTs)\\s*[(\\[,:]?\\s*(?:and|with|involving|including|enrolling|comprising)?\\s*\\(?(?:$COUNT)\\s+$WORDS{0,3}?$PEOPLE\\b",
     )
-    private val sampleN = Regex("\\b[nN]\\s*=\\s*(?:$COUNT)")
-    private val sampleWeak = Regex("(?i)(?<![.\\d])\\b(?:$COUNT)\\s+(?:[a-z-]+\\s+){0,3}?$PEOPLE\\b")
+    private val sampleN = Regex("\\b[nN]\\s*=\\s*(?:\\d{1,3}(?:[,  ]\\d{3})+|\\d+)")
+    private val sampleWeak = Regex("(?i)(?:$COUNT)\\s+$WORDS{0,3}?$PEOPLE\\b")
 
     private val studies = Regex(
         "(?i)\\b(?:$COUNT|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\\s+" +
-            "(?:[a-z-]+\\s+){0,4}?(?:trials|studies|RCTs|articles|reports)\\b",
+            "$WORDS{0,5}?(?:trials|studies|RCTs|articles|reports)\\b",
     )
 
     fun pValues(text: String): List<String> = pValue.values(text)
@@ -88,14 +91,20 @@ object StatsExtractor {
 
     /** Metinde geçtiği biçimiyle örneklem ifadesi (ör. "enrolled 4304 participants"). */
     fun sampleSize(text: String): String? {
-        val candidates = sampleStrong.values(text)
         // Alt grup sayıları yerine çalışmanın bütününü seçmek için en büyük sayı alınır.
-        return candidates.maxByOrNull(::largestNumber)
-            ?: sampleN.values(text).maxByOrNull(::largestNumber)
-            ?: sampleWeak.values(text).maxByOrNull(::largestNumber)
+        return listOf(sampleStrong, sampleN, sampleWeak).firstNotNullOfOrNull { regex ->
+            regex.values(text).filter { largestNumber(it) >= MIN_SAMPLE }.maxByOrNull(::largestNumber)
+        }
     }
 
-    fun includedStudies(text: String): String? = studies.values(text).firstOrNull()
+    /** Taramada bulunan/elenen kayıt sayıları ile "2025 ... trials" gibi yıllar dahil edilen çalışma sayılmaz. */
+    fun includedStudies(text: String): String? = studies.findAll(text).firstOrNull { match ->
+        val after = text.substring(match.range.last + 1).take(40)
+        !Regex("^(?:19|20)\\d{2}\\b").containsMatchIn(match.value) &&
+            !Regex("(?i)\\b(identified|retrieved|found|screened|yielded|searched|assessed)\\b").containsMatchIn(after)
+    }?.value
+
+    private const val MIN_SAMPLE = 10L
 
     private fun largestNumber(text: String): Long =
         Regex(COUNT).findAll(text).mapNotNull { m -> m.value.filter(Char::isDigit).toLongOrNull() }.maxOrNull() ?: 0
@@ -127,7 +136,11 @@ object GradeExtractor {
     private val classContext = Regex("(?i)\\brecommend|level of evidence|\\bLOE\\b|\\bCOR\\b|\\blevel [ABC]\\b")
     private val otherClass = Regex("(?i)NYHA|functional class|New York Heart|WHO class|Killip|Child|obesity|antiarrhythmic|lupus nephritis|biopsy")
 
+    /** "Daha kaliteli kanıta gerek var" bir kanıt düzeyi bildirimi değildir. */
+    private val wished = Regex("(?i)\\b(additional|further|more|lack of|lacking|absence of|no)\\s+(?:\\w+[- ]){0,3}?(?:quality|certainty)|evidence (?:is|are) (?:needed|required|warranted|lacking)")
+
     fun extract(sentence: String): List<String> {
+        if (wished.containsMatchIn(sentence)) return emptyList()
         val found = explicit.flatMap { regex -> regex.findAll(sentence).map { it.value.trim(' ', ',', ';', '(', ':') } }.toMutableList()
         if (classContext.containsMatchIn(sentence) && !otherClass.containsMatchIn(sentence)) {
             found += recommendationClass.findAll(sentence).map { it.value }
@@ -149,9 +162,9 @@ data class DoseMention(
 object DoseExtractor {
     private const val VALUE = "\\d+(?:,\\d{3})*(?:[.·]\\d+)?"
     private val dose = Regex(
-        "(?<![\\d.·A-Za-z])($VALUE)(?:\\s*(?:-|–|−|to)\\s*($VALUE))?\\s*[- ]?\\s*" +
+        "(?<![\\d.·:A-Za-z±])(?<!± )(?:($VALUE)\\s*(?:/|or|and)\\s*)?($VALUE)(?:\\s*(?:-|–|−|to)\\s*($VALUE))?\\s*[- ]?\\s*" +
             "(mcg|μg|µg|ug|mg|g|IU|units?|U|mEq|mmol|mL|ml)\\b" +
-            "(?!\\s*(?:/|per )\\s*(?:dL|dl|L|l|mL|ml|mmol|mol|g|mg|24|1\\.73)\\b)" +
+            "(?!\\s?[·⋅*×]|\\s*x?\\s*(?:h|hr|hours?)\\s*/|\\s*(?:/|per )\\s*(?:dL|dl|L|l|mL|ml|mmol|mol|g|mg|24|1\\.73)\\b)" +
             "((?:\\s*(?:/|per )\\s*(?:kg|m2|m²))?)(?:\\s*(?:body weight|bodyweight))?" +
             "((?:\\s*(?:/|per )\\s*(?:day|d|h|hr|hour|min|minute|week|dose)\\b|\\s+(?:once |twice |three times |four times |thrice )?(?:daily|weekly|a day|a week)\\b" +
             "|\\s+every \\d+(?:\\s*(?:-|–|to)\\s*\\d+)? ?(?:h|hours?|weeks?|days?)\\b|\\s+(?:bid|tid|qid|qd|b\\.i\\.d|t\\.i\\.d)\\b)?)",
@@ -165,42 +178,56 @@ object DoseExtractor {
 
     /** "30 mL/min" klirens/eGFR eşiğidir, doz değildir. */
     private fun isFlowRate(match: MatchResult): Boolean =
-        match.groupValues[3].equals("ml", ignoreCase = true) && frequency(match.groupValues[5]) == "/dk"
+        match.groupValues[4].equals("ml", ignoreCase = true) && frequency(match.groupValues[6]) == "/dk"
 
     fun extract(sentence: String, extraDrugs: Collection<String> = emptyList()): List<DoseMention> {
         val drugs = DrugLexicon.find(sentence, extraDrugs)
         if (drugs.isEmpty()) return emptyList()
-        return dose.findAll(sentence).mapNotNull { m ->
-            if (isFlowRate(m)) return@mapNotNull null
-            val before = sentence.substring(0, m.range.first)
-            if (concentrationContext.containsMatchIn(before)) return@mapNotNull null
-            val drug = drugFor(sentence, m.range, drugs) ?: return@mapNotNull null
-            val low = number(m.groupValues[1]) ?: return@mapNotNull null
-            val high = m.groupValues[2].takeIf { it.isNotEmpty() }?.let { number(it) ?: return@mapNotNull null } ?: low
-            if (high < low) return@mapNotNull null
-            val (unit, factor) = normaliseUnit(m.groupValues[3])
-            val key = buildString {
-                append(unit)
-                val per = m.groupValues[4]
-                if ("kg" in per) append("/kg") else if (per.isNotBlank()) append("/m²")
-                append(frequency(m.groupValues[5]))
-                val near = before.takeLast(35)
-                if (loading.containsMatchIn(near) || Regex("(?i)^\\s*(loading|bolus)").containsMatchIn(sentence.substring(m.range.last + 1))) {
-                    append(" · yükleme/başlangıç")
-                } else if (maximum.containsMatchIn(near)) append(" · üst sınır")
-            }
-            DoseMention(drug, low * factor, high * factor, key, m.value.trim())
+        return dose.findAll(sentence).flatMap { m ->
+            val mention = mention(sentence, m, drugs) ?: return@flatMap emptyList()
+            // "100 or 300 mg", "2.5/5 mg": ilk değer de aynı birimle ayrı bir dozdur.
+            val other = number(m.groupValues[1])?.times(normaliseUnit(m.groupValues[4]).second)
+            listOfNotNull(other?.let { mention.copy(low = it, high = it) }, mention)
         }.toList()
     }
 
-    /** "5 mg of X" kalıbı önceliklidir; yoksa dozdan hemen önce (en çok 60 karakter) geçen ilaç alınır. */
+    private fun mention(sentence: String, m: MatchResult, drugs: List<DrugLexicon.Hit>): DoseMention? {
+        if (isFlowRate(m)) return null
+        val before = sentence.substring(0, m.range.first)
+        if (concentrationContext.containsMatchIn(before)) return null
+        val drug = drugFor(sentence, m.range, drugs) ?: return null
+        val low = number(m.groupValues[2]) ?: return null
+        val high = m.groupValues[3].takeIf { it.isNotEmpty() }?.let { number(it) ?: return null } ?: low
+        if (high < low) return null
+        val (unit, factor) = normaliseUnit(m.groupValues[4])
+        val key = buildString {
+            append(unit)
+            val per = m.groupValues[5]
+            if ("kg" in per) append("/kg") else if (per.isNotBlank()) append("/m²")
+            append(frequency(m.groupValues[6]))
+            val near = before.takeLast(35)
+            if (loading.containsMatchIn(near) || Regex("(?i)^\\s*(loading|bolus)").containsMatchIn(sentence.substring(m.range.last + 1))) {
+                append(" · yükleme/başlangıç")
+            } else if (maximum.containsMatchIn(near)) append(" · üst sınır")
+        }
+        return DoseMention(drug, low * factor, high * factor, key, m.value.trim())
+    }
+
+    /** İlaç adı ile doz arasında bulunabilecek sözcükler; başka bir sözcük varsa eşleştirme yapılmaz. */
+    private val filler = Regex(
+        "(?:[\\s,:(\\[/–-]|\\d++(?:[.·]\\d++)?(?:mcg|mg|g)?|\\b(?:at|a|an|the|dos(?:e|es|age|ing)|of|or|and|to|then|oral(?:ly)?|intravenous(?:ly)?|iv|subcutaneous(?:ly)?|" +
+            "intramuscular(?:ly)?|infusion|bolus|loading|initial|starting|maintenance|maximum|max|target|total|up|low|high|medium|standard|fixed|single|" +
+            "reduced|recommended|usual|was|were|is|be|given|administered|started|once|twice|daily|every|hours?|h|day|mcg|mg|g|units?|IU|mEq|mmol|mL|kg|" +
+            "tablets?|capsules?|injections?|monotherapy)\\b|[).])*",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "5 mg [günde iki kez] of X" ya da "X [dolgu sözcükleri] 5 mg"; ikisi de değilse doz hiçbir ilaca bağlanmaz. */
     private fun drugFor(sentence: String, range: IntRange, drugs: List<DrugLexicon.Hit>): String? {
-        val after = Regex("(?i)^\\s*(?:of\\s+)?(?:(?:oral|intravenous|iv|subcutaneous)\\s+)?").find(sentence.substring(range.last + 1))?.value.orEmpty()
-        drugs.firstOrNull { it.start == range.last + 1 + after.length && after.isNotEmpty() }?.let { return it.name }
+        val after = Regex("(?i)^\\s*of\\s+(?:(?:oral|intravenous|iv|subcutaneous)\\s+)?").find(sentence.substring(range.last + 1))?.value
+        if (after != null) return drugs.firstOrNull { it.start == range.last + 1 + after.length }?.name
         val previous = drugs.filter { it.end <= range.first }.maxByOrNull { it.end } ?: return null
-        val gap = sentence.substring(previous.end, range.first)
-        // Araya başka cümlecik girdiyse eşleştirme güvenilir değildir.
-        return previous.name.takeIf { gap.length <= 60 && ';' !in gap && !Regex("(?i)\\b(versus|vs|than|placebo|whereas)\\b").containsMatchIn(gap) }
+        return previous.name.takeIf { filler.matches(sentence.substring(previous.end, range.first)) }
     }
 
     private fun number(text: String): Double? = text.replace(",", "").replace('·', '.').toDoubleOrNull()

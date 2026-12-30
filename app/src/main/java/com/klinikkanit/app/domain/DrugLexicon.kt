@@ -27,7 +27,7 @@ object DrugLexicon {
         indapamide infliximab insulin iptacopan irbesartan isoniazid ivabradine ketamine ketorolac labetalol lacosamide
         lactulose lamotrigine lanthanum letermovir levetiracetam levofloxacin levosimendan levothyroxine lidocaine linagliptin
         linezolid liraglutide lisinopril lithium lorazepam losartan magnesium mannitol meropenem metformin methimazole
-        methotrexate methylene methylprednisolone metoclopramide metolazone metoprolol metronidazole micafungin midazolam
+        methotrexate methylprednisolone metoclopramide metolazone metoprolol metronidazole micafungin midazolam
         midodrine milrinone montelukast morphine moxifloxacin mycophenolate naloxone naproxen nicardipine nifedipine
         nitroglycerin nitroprusside norepinephrine obinutuzumab octreotide olanzapine omeprazole ondansetron oseltamivir
         oxacillin oxycodone pantoprazole paracetamol patiromer penicillin phenobarbital phenylephrine phenytoin pioglitazone
@@ -38,7 +38,7 @@ object DrugLexicon {
         sevelamer simvastatin sirolimus sitagliptin sotagliflozin sotalol sparsentan spironolactone streptokinase
         succinylcholine sucroferric sugammadex sulfasalazine tacrolimus telmisartan tenecteplase tenofovir terlipressin
         thiamine ticagrelor tigecycline tinzaparin tiotropium tirofiban tirzepatide tobramycin tocilizumab tofacitinib
-        tolvaptan topiramate torsemide tramadol trandolapril tranexamic trimethoprim-sulfamethoxazole ulipristal
+        tolvaptan topiramate torsemide tramadol trandolapril trimethoprim-sulfamethoxazole ulipristal
         upadacitinib urapidil ustekinumab vadadustat valproate valsartan vancomycin vasopressin verapamil vericiguat
         voclosporin voriconazole warfarin zoledronate
     """.trim().split(Regex("\\s+")).toSet()
@@ -58,6 +58,9 @@ object DrugLexicon {
         "potassium binders" to "potassium binders?",
         "sodium zirconium cyclosilicate" to "sodium zirconium cyclosilicate",
         "sodium bicarbonate" to "sodium bicarbonate",
+        "methylene blue" to "methylene blue",
+        "tranexamic acid" to "tranexamic acid",
+        "aspirin" to "acetylsalicylic acid",
         "calcium gluconate" to "calcium gluconate",
         "calcium chloride" to "calcium chloride",
         "balanced crystalloids" to "balanced crystalloids?|balanced (?:solutions?|fluids?)",

@@ -28,21 +28,43 @@ object CrossChecker {
         "Hiperkalemi" to rx("\\bhyperk(?:a)?l(?:a)?emia\\b"),
         "Hipoglisemi" to rx("\\bhypoglyc(?:a)?emia\\b"),
         "Hipotansiyon" to rx("\\bhypotension\\b"),
-        "Enfeksiyon" to rx("\\binfections?\\b"),
+        "İdrar yolu enfeksiyonu" to rx("\\burinary tract infections?\\b"),
+        "Genital enfeksiyon" to rx("\\bgenital (?:tract |mycotic )?infections?\\b"),
     )
 
-    private val none = rx(
-        "\\b(?:no|not|without|did not|does not|do not|nor)\\b[^.;]{0,40}\\b(?:significant(?:ly)?|differ(?:ence|ences|ent|ed)?|reduc(?:e|ed|tion)|lower|improve[d]?|increase[ds]?|decrease[ds]?|affect(?:ed)?|associated)\\b|\\bsimilar\\b|\\bnon-?significant",
+    // Yön sözcüğü sonlanımı doğrudan nitelemelidir; aynı cümlede geçmesi yetmez.
+    private const val DOWN = "reduc(?:ed|es|e|ing|tions? in)|lower(?:ed|s|ing)?|decreas(?:ed|es|e|ing)|fewer|prevent(?:ed|s)?"
+    private const val UP = "increas(?:ed|es|e|ing)|higher|greater|elevated|raised"
+    private const val BRIDGE = "(?:\\s+(?!(?:in|with|among|than|versus|vs|patients?|treatment|therapy|target|resolution|control|and|or|but)\\b)[A-Za-z-]+){0,6}\\s+$"
+    private const val VERB = "^\\s*(?:(?:rates?|risks?|events?|incidence)\\s+)?(?:was|were)\\s+(?:also\\s+)?(?:statistically\\s+)?(?:significantly\\s+)?"
+    private val lowerBefore = rx("\\b(?:$DOWN)$BRIDGE")
+    private val higherBefore = rx("\\b(?:$UP)$BRIDGE")
+    private const val END = "(?=\\s*(?:(?:in|with|for|among|by|on|during|after|than)\\b|[.,;()]|$))"
+    private val lowerAfter = rx("$VERB(?:lower|reduced|decreased|less (?:frequent|common))$END")
+    private val higherAfter = rx("$VERB(?:higher|increased|greater|more (?:frequent|common))$END")
+    private val noneBefore = rx(
+        "\\b(?:no|not|nor|without)\\b[^.;,]{0,40}\\b(?:differen(?:ce|ces|t)|reduc\\w*|lower\\w*|increas\\w*|decreas\\w*|effect|affect\\w*|associated)\\b[^.;,]{0,40}$|\\bsimilar\\s+(?:\\w+\\s+){0,4}$",
     )
-    private val lower = rx("\\b(?:reduc(?:ed|es|e|ing|tions?)|lower(?:ed|s|ing)?|decreas(?:ed|es|e|ing)|fewer|less|prevent(?:ed|s)?)\\b")
-    private val higher = rx("\\b(?:increas(?:ed|es|e|ing)|higher|more|greater|elevated|raised)\\b")
+    private val noneAfter = rx("^[^.;,]{0,25}\\b(?:was|were|did)\\s+(?:also\\s+)?(?:similar|comparable|not\\b)")
 
-    /** Olumsuzlama, karşıt yön veya "survival" gibi ters anlamlı sonlanımda belirsizlik varsa null döner. */
-    internal fun direction(clause: String): Direction? {
-        if (Regex("(?i)\\bsurvival\\b").containsMatchIn(clause)) return null
-        if (none.containsMatchIn(clause)) return Direction.NONE
-        val down = lower.containsMatchIn(clause)
-        val up = higher.containsMatchIn(clause)
+    /** Birleşik sonlanımda ("death or worsening HF") yön tek bileşene atfedilemez. */
+    private val composite = rx("\\b(?:composite|primary (?:outcome|end ?point)|differences? in reducing|rank(?:ed|ing|ings)?|probability)\\b")
+    private val joined = Regex("(?i)^(?:\\s+\\w+){0,3}\\s*,?\\s+or\\b")
+
+    /** Plasebo/standart bakım dışında bir karşılaştırma kolu: yön hangi ilaca ait, metinden güvenle bilinemez. */
+    private val activeComparator = rx(
+        "\\b(?:versus|vs\\.?|than|(?:compared|relative) (?:with|to)|comparing|in comparison (?:with|to))\\s+(?!(?:the\\s+)?(?:placebo|controls?\\b|usual care|standard (?:of )?care|no (?:treatment|therapy)))",
+    )
+
+    internal fun direction(clause: String, outcome: Regex): Direction? {
+        if (Regex("(?i)\\bsurvival\\b").containsMatchIn(clause) || composite.containsMatchIn(clause)) return null
+        val match = outcome.find(clause) ?: return null
+        val before = clause.substring(0, match.range.first)
+        val after = clause.substring(match.range.last + 1)
+        if (joined.containsMatchIn(after)) return null
+        if (noneBefore.containsMatchIn(before) || noneAfter.containsMatchIn(after)) return Direction.NONE
+        val down = lowerBefore.containsMatchIn(before) || lowerAfter.containsMatchIn(after)
+        val up = higherBefore.containsMatchIn(before) || higherAfter.containsMatchIn(after)
         return when {
             down && !up -> Direction.LOWER
             up && !down -> Direction.HIGHER
@@ -73,17 +95,17 @@ object CrossChecker {
         }
         return groups.map { (key, claims) ->
             val bySource = claims.groupBy { independence.groupOf(it.quote.article) }
-            // Her bağımsız kaynağın en az bir ifadesinin kapsadığı ortak bir doz var mı?
-            val candidates = claims.flatMap { listOf(it.mention.low, it.mention.high) }
-            val shared = candidates.any { value ->
-                bySource.values.all { source -> source.any { value >= it.mention.low - EPS && value <= it.mention.high + EPS } }
-            }
+            // Her doz değerini kaç bağımsız kaynak destekliyor (aralık veren kaynak, aralıktaki değerleri destekler)?
+            val support = claims.flatMap { listOf(it.mention.low, it.mention.high) }.distinct().associateWith { value ->
+                bySource.values.count { source -> source.any { value >= it.mention.low - EPS && value <= it.mention.high + EPS } }
+            }.entries.sortedWith(compareByDescending<Map.Entry<Double, Int>> { it.value }.thenBy { it.key })
             CrossCheck(
                 topic = "${key.first} (${key.second})",
                 kind = CrossCheck.Kind.DOSE,
-                agreement = agreement(bySource.size, shared),
+                agreement = agreement(bySource.size, support.first().value),
+                breakdown = support.take(4).map { (value, count) -> "${format(value)} ${key.second}: $count/${bySource.size} kaynak" },
                 independentSources = bySource.size,
-                claims = claims.distinctBy { it.quote.article.pmid to it.mention.raw }.map { CrossCheck.Claim(it.mention.raw, it.quote) },
+                claims = claims.distinctBy { independence.groupOf(it.quote.article) to it.mention.raw }.map { CrossCheck.Claim(it.mention.raw, it.quote) },
             )
         }
     }
@@ -92,39 +114,47 @@ object CrossChecker {
         val groups = linkedMapOf<Pair<String, String>, MutableList<OutcomeClaim>>()
         for (article in articles) {
             if (article.studyType == StudyType.OTHER) continue
-            val titleDrugs = DrugLexicon.find(article.title, article.substances).map { it.name }.distinct()
+            if (DrugLexicon.find(article.title, article.substances).distinctBy { it.name }.size > 1 || activeComparator.containsMatchIn(article.title)) continue
             for (located in ClinicalSummary.quotes(article)) {
-                if (located.fullText || located.background) continue
+                if (located.fullText || located.background || activeComparator.containsMatchIn(located.quote.text)) continue
                 for (clause in clauses(located.quote.text)) {
-                    val drugs = DrugLexicon.find(clause, article.substances).map { it.name }.distinct().ifEmpty { titleDrugs }
-                    // İki ilacı karşılaştıran cümlede yönün hangisine ait olduğu güvenle belirlenemez.
+                    val drugs = DrugLexicon.find(clause, article.substances).map { it.name }.distinct()
+                    // İlacı anmayan veya iki ilacı birden anan cümlede yönün hangisine ait olduğu güvenle belirlenemez.
                     val drug = drugs.singleOrNull() ?: continue
-                    val outcome = outcomes.filter { it.second.containsMatchIn(clause) }.map { it.first }
-                        .let { if ("Kalp yetmezliği yatışı" in it) it - "Hastaneye yatış" else it }
-                        .singleOrNull() ?: continue
-                    val direction = direction(clause) ?: continue
-                    groups.getOrPut(drug to outcome) { mutableListOf() } += OutcomeClaim(direction, located.quote)
+                    val matched = outcomes.filter { it.second.containsMatchIn(clause) }
+                        .let { found -> if (found.any { it.first == "Kalp yetmezliği yatışı" }) found.filterNot { it.first == "Hastaneye yatış" } else found }
+                    for ((outcome, pattern) in matched) {
+                        val direction = direction(clause, pattern) ?: continue
+                        groups.getOrPut(drug to outcome) { mutableListOf() } += OutcomeClaim(direction, located.quote)
+                    }
                 }
             }
         }
         return groups.map { (key, claims) ->
             val bySource = claims.groupBy { independence.groupOf(it.quote.article) }
+            val directions = claims.groupBy { it.direction }
+                .map { (direction, list) -> direction to list.map { independence.groupOf(it.quote.article) }.distinct().size }
+                .sortedByDescending { it.second }
             CrossCheck(
                 topic = "${key.first} → ${key.second}",
                 kind = CrossCheck.Kind.OUTCOME,
-                agreement = agreement(bySource.size, claims.map { it.direction }.distinct().size == 1),
+                agreement = directions.first().let { (_, count) -> if (directions.size > 1) Agreement.CONFLICT else agreement(bySource.size, count) },
+                breakdown = directions.map { (direction, count) -> "${direction.label}: $count/${bySource.size} kaynak" },
                 independentSources = bySource.size,
-                claims = claims.distinctBy { it.quote.article.pmid to it.direction }.map { CrossCheck.Claim(it.direction.label, it.quote) },
+                claims = claims.distinctBy { independence.groupOf(it.quote.article) to it.direction }.map { CrossCheck.Claim(it.direction.label, it.quote) },
             )
         }
     }
 
-    private fun agreement(sources: Int, compatible: Boolean): Agreement = when {
+    private fun agreement(sources: Int, support: Int): Agreement = when {
         sources < 2 -> Agreement.SINGLE
-        !compatible -> Agreement.CONFLICT
-        sources < REQUIRED_SOURCES -> Agreement.PARTIAL
-        else -> Agreement.CONSENSUS
+        support == sources -> if (sources >= REQUIRED_SOURCES) Agreement.CONSENSUS else Agreement.PARTIAL
+        support >= REQUIRED_SOURCES -> Agreement.MAJORITY
+        else -> Agreement.CONFLICT
     }
+
+    private fun format(value: Double): String =
+        java.math.BigDecimal(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
     /** "X mortaliteyi azalttı ancak kanamayı artırdı" gibi cümlelerde her sonlanımı kendi yan cümlesiyle değerlendir. */
     private fun clauses(sentence: String): List<String> =

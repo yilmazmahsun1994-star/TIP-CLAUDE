@@ -111,7 +111,7 @@ object PubMedXml {
         val result = mutableListOf<TextSection>()
         fun walk(node: Element, title: String?) {
             for (child in node.children()) when (child.tagName) {
-                "sec", "boxed-text" -> walk(child, child.child("title")?.text()?.ifBlank { null } ?: title)
+                "sec", "boxed-text" -> walk(child, listOfNotNull(title, child.child("title")?.text()?.ifBlank { null }).joinToString(" › ").ifEmpty { null })
                 "p" -> child.text(skip = setOf("table-wrap", "fig", "disp-formula", "ref-list"), skipCitations = true)
                     .takeIf { it.isNotBlank() }?.let { result += TextSection(title, it) }
                 "list", "list-item", "disp-quote", "statement" -> walk(child, title)

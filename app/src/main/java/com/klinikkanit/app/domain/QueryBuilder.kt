@@ -13,11 +13,36 @@ data class TranslatedQuery(
     val display: String get() = english.joinToString(" + ")
     val topic: String get() = if (raw) "(${english.single()})" else english.joinToString(" AND ") { "($it)" }
 
-    /** Cümlelerin konuyla ilgisini ölçmek için kullanılan sözcükler. */
-    val keywords: Set<String> by lazy {
-        english.flatMap { it.lowercase().split(Regex("[^a-z0-9]+")) }
-            .filter { it.length >= 4 && it !in setOf("acute", "chronic", "disease", "diseases", "syndrome", "with") }
-            .toSet()
+    /** Her sorgu parçası için: o parçayı metinde tanımaya yarayan kalıp. */
+    private val matchers: List<Regex> by lazy {
+        if (raw) return@lazy emptyList()
+        english.map { part ->
+            val words = part.split(Regex("[^A-Za-z0-9]+")).filter { it.isNotEmpty() }
+            val stems = words.map { normalise(it) }.filter { it.length >= 4 && it !in generic }
+                .map { if (it.startsWith("dosag")) "dos" else it.take(7) }
+            // "acute kidney injury" → AKI: kılavuz gövdelerinde çoğunlukla yalnızca kısaltma geçer.
+            val initials = if (words.size in 2..4) words.joinToString("") { it.take(1).uppercase() } else null
+            val alternatives = stems.map { "(?i:\\b$it)" } + listOfNotNull(initials?.let { "\\b$it\\b" })
+            Regex(alternatives.ifEmpty { listOf(Regex.escape(part)) }.joinToString("|"))
+        }
+    }
+
+    /** Metinde karşılığı bulunan sorgu parçalarının sırası; ham PubMed sorgusunda hepsi var sayılır. */
+    fun matchedParts(text: String): Set<Int> {
+        val clean = normalise(text, keepCase = true)
+        return matchers.indices.filter { matchers[it].containsMatchIn(clean) }.toSet()
+    }
+
+    val partCount: Int get() = if (raw) 0 else english.size
+
+    private companion object {
+        val generic = setOf("acute", "chronic", "disease", "diseases", "syndrome", "with", "type", "kidney", "renal", "heart", "failure", "injury")
+
+        /** İngiliz ve Amerikan yazımını birleştirir: haemodialysis / hemodialysis. */
+        fun normalise(text: String, keepCase: Boolean = false): String {
+            val merged = text.replace("ae", "e").replace("oe", "e")
+            return if (keepCase) merged else merged.lowercase()
+        }
     }
 }
 
@@ -28,7 +53,10 @@ object QueryBuilder {
     private const val MAX_SUFFIX = 7
 
     private const val EXCLUDED = "Retracted Publication[pt] OR Comment[pt] OR Letter[pt] OR Editorial[pt] OR " +
-        "News[pt] OR Clinical Trial Protocol[pt]"
+        "News[pt] OR Clinical Trial Protocol[pt] OR (animals[mh] NOT humans[mh]) OR " +
+        // Henüz MeSH ile dizinlenmemiş veteriner yayınları
+        "veterinary[ti] OR feline[ti] OR canine[ti] OR cats[ti] OR dogs[ti] OR equine[ti] OR " +
+        "J Feline Med Surg[ta] OR J Vet Intern Med[ta] OR \"J Vet Emerg Crit Care (San Antonio)\"[ta]"
 
     private const val NATIONAL = "Turkey[ti] OR Turkish[ti] OR Turkiye[ti] OR Turkey[pl] OR Turkey[ad] OR Turkiye[ad]"
 

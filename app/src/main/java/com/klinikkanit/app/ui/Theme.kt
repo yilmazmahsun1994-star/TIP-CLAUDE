@@ -54,7 +54,7 @@ fun Agreement.color(): Color {
     return when (this) {
         Agreement.CONSENSUS -> if (dark) Color(0xFF7FD99A) else Color(0xFF1B6E37)
         Agreement.CONFLICT -> if (dark) Color(0xFFFFB4AB) else Color(0xFFB3261E)
-        Agreement.PARTIAL -> if (dark) Color(0xFFF2C46D) else Color(0xFF7A5200)
+        Agreement.PARTIAL, Agreement.MAJORITY -> if (dark) Color(0xFFF2C46D) else Color(0xFF7A5200)
         Agreement.SINGLE -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }

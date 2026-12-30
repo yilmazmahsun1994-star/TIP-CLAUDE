@@ -80,6 +80,7 @@ class CrossrefService(http: OkHttpClient, private val base: HttpUrl = "https://a
         val url = base.newBuilder().addPathSegment("works")
             .addQueryParameter("filter", batch.joinToString(",") { "doi:$it" })
             .addQueryParameter("rows", "${batch.size}")
+            .addQueryParameter("select", "DOI,title,updated-by")
             .build()
         parseJson(client.get(url), "Crossref").obj("message")?.array("items").orEmpty().filterIsInstance<JsonObject>().mapNotNull { item ->
             val doi = item.string("DOI")?.lowercase() ?: return@mapNotNull null

@@ -10,6 +10,7 @@ import com.klinikkanit.app.domain.LinkedNotice
 import com.klinikkanit.app.domain.QueryBuilder
 import com.klinikkanit.app.domain.SearchRequest
 import com.klinikkanit.app.domain.SourceFilter
+import com.klinikkanit.app.domain.StudyType
 import com.klinikkanit.app.domain.TextSection
 import com.klinikkanit.app.domain.TranslatedQuery
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +66,8 @@ class EvidenceRepository(
     private suspend fun enrich(articles: List<Article>, warnings: MutableList<String>): List<Article> = coroutineScope {
         val crossrefJob = async { attempt { crossref.lookup(articles.mapNotNull { it.doi }) } }
         val openAlexJob = async { if (openAlex.enabled) attempt { openAlex.lookup(articles.map { it.pmid }) } else null }
-        val fullTextTargets = articles.filter { it.pmcid != null && !it.isRetracted }.take(FULL_TEXTS)
+        // Klinik öneri metni kılavuzlardadır; diğer çalışmaların gövdesi ağırlıkla yöntem ve arka plan içerir.
+        val fullTextTargets = articles.filter { it.pmcid != null && !it.isRetracted && it.studyType == StudyType.GUIDELINE }.take(FULL_TEXTS)
         val fullTextJobs = fullTextTargets.map { article -> article.pmid to async { attempt { pubMed.fullText(article.pmcid!!) } } }
 
         val records = crossrefJob.await()
@@ -75,7 +77,7 @@ class EvidenceRepository(
         records.exceptionOrNull()?.let { warnings += "DOI'ler doğrulanamadı: ${it.message}" }
         metrics?.exceptionOrNull()?.let { warnings += "Atıf sayıları alınamadı: ${it.message}" }
         val failed = texts.values.count { it.isFailure }
-        if (failed > 0) warnings += "$failed makalenin PMC tam metni alınamadı; bunlarda yalnızca özet kullanıldı."
+        if (failed > 0) warnings += "$failed kılavuzun PMC tam metni alınamadı; bunlarda yalnızca özet kullanıldı."
 
         articles.map { article ->
             val record = article.doi?.let { records.getOrNull()?.get(it.lowercase()) }
@@ -127,6 +129,6 @@ class EvidenceRepository(
 
     private companion object {
         const val PER_SOURCE = 15
-        const val FULL_TEXTS = 8
+        const val FULL_TEXTS = 6
     }
 }

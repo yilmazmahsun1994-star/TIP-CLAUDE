@@ -2,6 +2,9 @@ package com.klinikkanit.app.domain
 
 object StudyTypes {
     private val guidelineTypes = setOf("Practice Guideline", "Guideline")
+
+    /** MeSH'te RCT'nin alt başlıkları da randomize çalışmadır. */
+    private val trialTypes = setOf("Randomized Controlled Trial", "Equivalence Trial", "Pragmatic Clinical Trial")
     private val guidelineTitle = Regex("(?i)\\b(guidelines?|consensus|recommendations?)\\b")
 
     /** Yalnızca PubMed yayın tipine dayanır; başlık tek başına bir yayını "Kılavuz" yapmaz. */
@@ -9,7 +12,7 @@ object StudyTypes {
         types.any { it in guidelineTypes } -> StudyType.GUIDELINE
         "Meta-Analysis" in types || "Network Meta-Analysis" in types -> StudyType.META_ANALYSIS
         "Systematic Review" in types -> StudyType.SYSTEMATIC_REVIEW
-        "Randomized Controlled Trial" in types -> StudyType.RCT
+        types.any { it in trialTypes } -> StudyType.RCT
         guidelineTitle.containsMatchIn(title) -> StudyType.GUIDELINE_RELATED
         else -> StudyType.OTHER
     }

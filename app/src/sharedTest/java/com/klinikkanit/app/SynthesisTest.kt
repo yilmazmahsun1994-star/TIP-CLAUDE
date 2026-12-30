@@ -79,6 +79,30 @@ class SynthesisTest {
     @Test fun iki_ilaci_karsilastiran_cumleden_yon_cikarilmaz() =
         assertEquals(emptyList<CrossCheck>(), CrossChecker.check(listOf(article("Apixaban reduced bleeding compared with warfarin."))))
 
+    @Test fun aktif_karsilastirma_ve_birlesik_sonlanimdan_yon_cikarilmaz() {
+        for (text in listOf(
+            "Asundexian resulted in lower rates of bleeding compared with standard dosing of apixaban.",
+            "Dapagliflozin was associated with a reduction in cardiovascular death or worsening heart failure.",
+            "Patiromer was more effective in patients with past hyperkalemia.",
+            "Patiromer gave a more rapid resolution of hyperkalemia.",
+        )) assertEquals(text, emptyList<CrossCheck>(), CrossChecker.check(listOf(article(text))).filter { it.kind == CrossCheck.Kind.OUTCOME })
+    }
+
+    @Test fun cogunluk_uyusuyorsa_dagilim_gosterilir() {
+        val check = dose(
+            article("Patients received furosemide 40 mg daily."), article("Furosemide 40 mg daily was given."),
+            article("They took furosemide 40 mg daily."), article("They took furosemide 80 mg daily."),
+        )
+        assertEquals(Agreement.MAJORITY, check.agreement)
+        assertEquals("40 mg/gün: 3/4 kaynak", check.breakdown.first())
+    }
+
+    @Test fun kisaltma_ve_ingiliz_yazimi_konuyu_tanir() {
+        val terms = TranslatedQuery(listOf("acute kidney injury", "hemodialysis"))
+        assertEquals(setOf(0, 1), terms.matchedParts("Haemodialysis in AKI"))
+        assertEquals(setOf(1), terms.matchedParts("hemodialysis for kidney stones"))
+    }
+
     @Test fun farkli_ilaclar_ayni_sonlanimda_birlestirilmez() {
         val checks = CrossChecker.check(listOf(article("Dapagliflozin reduced mortality."), article("Digoxin increased mortality.")))
         assertEquals(2, checks.size)

@@ -18,13 +18,13 @@ Yeni sürüm eskisinin üzerine kurulur. Artifact'ler 90 gün saklanır; süresi
 | Kaynak | Kullanım |
 |---|---|
 | PubMed E-utilities | Arama ve makale kayıtları; yayın tipi, güncelleme, düzeltme ve geri çekme bildirimleri |
-| PubMed Central | Yayıncının izin verdiği ilk 8 makalenin tam metni |
+| PubMed Central | Yayıncının izin verdiği ilk 6 kılavuzun tam metni |
 | Crossref | DOI'nin gerçekten o makaleye ait olduğunun doğrulanması, geri çekme denetimi |
 | OpenAlex (isteğe bağlı) | Atıf sayısı ve ikinci geri çekme denetimi; ücretsiz anahtar ister |
 
 **Uydurma önleme:** Uygulamada metin üreten yapay zekâ yoktur. Cümleler kaynaktan birebir seçilir; n, p, güven aralığı, NNT ve GRADE yalnızca metinde açıkça yazıyorsa gösterilir. Veri yoksa "doğrulanmış güncel veri bulunamadı" yazılır. Geri çekilmiş yayınlar özete alınmaz.
 
-**Çapraz doğrulama:** Aynı ilaç ve birim için dozlar, aynı ilaç ve sonlanım için etki yönü karşılaştırılır. "Mutabakat" en az 3 bağımsız kaynak gerektirir; ortak ilk/son yazarlı veya aynı kurumlu yayınlar tek kaynak sayılır.
+**Çapraz doğrulama:** Aynı ilaç ve birim için dozlar, aynı ilaç ve sonlanım için etki yönü karşılaştırılır. "Mutabakat" en az 3 bağımsız kaynak gerektirir; ortak ilk/son yazarlı veya aynı kurumlu yayınlar tek kaynak sayılır. Başka bir ilaçla karşılaştıran veya birleşik sonlanım bildiren cümlelerden etki yönü çıkarılmaz.
 
 ### Bilinen sınırlar
 

@@ -98,10 +98,29 @@ class ExtractionTest {
             "Hemoglobin was 10 g/dL with epoetin.",
             "Potassium above 6.5 mmol/L requires insulin.",
             "Allopurinol for albuminuria above 300 mg/g.",
+            "Vancomycin AUC/MIC below 400 mg·h/L or above 600 mg·h/ L was non-therapeutic.",
+            "Dapagliflozin (mean ± SD 6.9 ± 5.2 mg) was tolerated.",
         )) {
             assertEquals(text, emptyList<Any>(), DoseExtractor.extract(text))
             assertFalse(text, DoseExtractor.containsDose(text))
         }
+    }
+
+    @Test fun coklu_ve_yanyana_dozlar() {
+        fun doses(text: String) = DoseExtractor.extract(text).map { it.drug to it.low }
+        assertEquals(listOf("canagliflozin" to 100.0, "canagliflozin" to 300.0), doses("Received canagliflozin 100 or 300 mg."))
+        assertEquals(listOf("apixaban" to 2.5, "apixaban" to 5.0), doses("DOACs (apixaban 2.5/5 mg twice daily)"))
+        assertEquals(listOf("apixaban" to 5.0, "apixaban" to 2.5), doses("assigned 1:1 to 5 mg of apixaban twice daily; apixaban 5mg (or 2.5mg if criteria met)").distinct())
+        // Doz başka ilaca aitse önceki ilaca yazılmaz.
+        assertEquals(emptyList<Any>(), doses("Dosage was 15 to 20 mg daily for dapagliflozin and between 5 and 25 mg (mean 15.4) once daily for empagliflozin").filter { it.second == 25.0 })
+    }
+
+    @Test fun kisaltma_ve_bag_sozcukleri_karismaz() {
+        assertEquals(emptyList<String>(), StatsExtractor.effects("GLP-1 RA was lower"))
+        assertTrue(StatsExtractor.effects("stroke or systemic embolism was 1·20% (n=7; 95% CI 0·48 to 2·48)").none { it.startsWith("or") })
+        assertNull(StatsExtractor.sampleSize("GLP-1 RA in nondiabetic patients with stage 5 or dialysis patients (n = 3)"))
+        assertNull(StatsExtractor.includedStudies("We searched to May 2020 to identify relevant observational studies; 1367 potential studies."))
+        assertEquals(emptyList<String>(), GradeExtractor.extract("Additional high-quality evidence is needed."))
     }
 
     @Test fun ilac_belirsizse_doz_eslestirilmez() {

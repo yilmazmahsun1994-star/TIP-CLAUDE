@@ -40,7 +40,7 @@ import java.io.File
 /** Ekranları yapay veriyle çizer; görüntüler build/screenshots altına yazılır. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi")
 class ScreenTest {
     @get:Rule val compose = createComposeRule()
 

@@ -20,6 +20,13 @@ jobs:
           java-version: 17
           cache: gradle
 
+      # Bilgi amaçlı: bazı kurumlar otomatik istekleri 403 ile reddeder, bu bağlantının bozuk olduğu anlamına gelmez.
+      - name: Kurum bağlantıları
+        run: |
+          grep -oE 'https://[a-zA-Z0-9./-]+' app/src/main/java/com/klinikkanit/app/ui/HomeScreen.kt | sort -u | while read -r url; do
+            echo "$(curl -sL -o /dev/null -m 20 -A 'Mozilla/5.0 (Android 14)' -w '%{http_code}' "$url" || true) $url"
+          done
+
       - name: KVM erişimi
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

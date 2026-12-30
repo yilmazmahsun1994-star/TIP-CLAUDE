@@ -348,6 +348,7 @@ private fun CrossCheckCard(check: CrossCheck) = Panel {
         color = check.agreement.color(),
         fontWeight = FontWeight.Bold,
     )
+    Text(check.breakdown.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
     check.claims.take(8).forEach { claim ->
         HorizontalDivider()
         Text(claim.value, style = MaterialTheme.typography.titleSmall)
