@@ -100,9 +100,7 @@ class ClaudeService(
         }
         val reply = ask(ANSWER, prompt, ANSWER_SCHEMA, effort = "medium")
         return AssistantDraft(
-            statements = reply.objects("statements").map { item ->
-                Assistant.Draft(item.text("text").orEmpty(), (item["sources"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull })
-            },
+            statements = reply.objects("sections").flatMap { it.drafts("statements", it.text("heading").orEmpty()) } + reply.drafts("summary", Assistant.SUMMARY),
             coverage = when (reply.text("coverage")) {
                 "full" -> AssistantDraft.Coverage.FULL
                 "partial" -> AssistantDraft.Coverage.PARTIAL
@@ -152,6 +150,9 @@ class ClaudeService(
     } ?: throw ServiceException("Claude yanıtı okunamadı.")
 
     private fun JsonObject.objects(name: String) = (this[name] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+    private fun JsonObject.drafts(name: String, heading: String) = objects(name).map { item ->
+        Assistant.Draft(item.text("text").orEmpty(), (item["sources"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }, heading)
+    }
     private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.int(name: String) = (this[name] as? JsonPrimitive)?.intOrNull
 
@@ -183,8 +184,12 @@ class ClaudeService(
                 "Write short, objective statements; each must be fully supported by the sources listed with it, and must name the population or condition when the source limits it. " +
                 "Copy numbers, units and recommendation grades exactly; do not calculate, convert or combine values. " +
                 "Do not use your own knowledge, not even for well-known facts. If sources disagree, say so in a statement citing both. " +
-                "Put guideline recommendations first. Give at most 8 statements, without citation numbers in the text. " +
-                "Set coverage to full, partial or none depending on how much of the question the sources answer; with none, return no statements."
+                "Group the statements into 1 to 5 sections in the order a physician would act on them (for treatment: by drug class or step; for causes: by cause), guideline recommendations first. " +
+                "Sources marked TEXTBOOK are secondary: use them for background and structure, and prefer guidelines and trials where they differ. " +
+                "Each heading is a short Turkish noun phrase naming the topic, without claims, numbers or numbering. " +
+                "Give at most 12 statements in all, without citation numbers or markdown in the text. " +
+                "In summary, give 1 or 2 statements with the key message, each with its sources and containing nothing the sections do not. " +
+                "Set coverage to full, partial or none depending on how much of the question the sources answer; with none, return empty sections and summary."
 
         fun obj(vararg properties: Pair<String, JsonObject>) = buildJsonObject {
             put("type", "object")
@@ -198,8 +203,10 @@ class ClaudeService(
 
         val TRANSLATE_SCHEMA = obj("items" to list(obj("id" to type("integer"), "tr" to type("string"))))
         val PLAN_SCHEMA = obj("use_open_report" to type("boolean"), "query" to list(type("string")))
+        val STATEMENTS = list(obj("text" to type("string"), "sources" to list(type("integer"))))
         val ANSWER_SCHEMA = obj(
-            "statements" to list(obj("text" to type("string"), "sources" to list(type("integer")))),
+            "sections" to list(obj("heading" to type("string"), "statements" to STATEMENTS)),
+            "summary" to STATEMENTS,
             "coverage" to buildJsonObject {
                 put("type", "string")
                 putJsonArray("enum") { add("full"); add("partial"); add("none") }

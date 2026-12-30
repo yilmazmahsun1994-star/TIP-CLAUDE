@@ -46,7 +46,7 @@ object ClinicalSummary {
     )
 
     /** Araştırma yöntemini anlatan cümleler. */
-    private val methodSentence = rx(
+    internal val methodSentence = rx(
         "\\b(sensitivity analys[ei]s|(?:inclusion|exclusion) criteria|PRISMA|databases? (?:were|was)|PubMed|Embase|heterogeneity|writing committee|" +
             "data (?:were|was) (?:extracted|collected|pooled)|credible intervals \\(CrIs\\)|SUCRA|we (?:performed|conducted|extracted|searched|screened|aimed|included|defined|evaluated)|" +
             "(?:more|further|additional|larger|future) (?:\\w+ ){0,2}(?:RCTs|studies|trials|research)|(?:had|with) an? diagnosis of|clinical trial \\(|controlled trial \\(|" +

@@ -64,6 +64,15 @@ class TurkishTest {
     @Test fun soru_cumlesinden_konu_cikarilir() {
         assertEquals(listOf("hyperkalemia"), Assistant.topic("Hiperkalemide ilk tedavi nedir?")!!.terms.english)
         assertEquals(listOf("septic shock", "norepinephrine"), Assistant.topic("Septik şokta noradrenalin ne zaman başlanır?")!!.terms.english)
+        fun terms(question: String) = Assistant.topic(question)!!.terms.english
+        assertEquals(listOf("myasthenia gravis"), terms("Myastenia Gravis tedavisi nedir?"))
+        assertEquals(listOf("fallopian tube obstruction"), terms("Fallop tüplerinde sıkışma neden olabilir?"))
+        assertEquals(listOf("Kawasaki disease"), terms("Kawasaki hastalığı tedavisi"))
+        assertEquals(listOf("Guillain-Barre syndrome"), terms("Guillain-Barre sendromu tedavisi"))
+        assertEquals(listOf("Behcet"), terms("Behçet hastalığında tedavi"))
+        assertEquals(listOf("adrenal crisis"), terms("Addison krizi tedavisi"))
+        assertNull(Assistant.topic("Bu hastalığın nedenleri neler?"))
+        assertNull(Assistant.topic("Tedavisi nedir?"))
         assertNull(Assistant.topic("Kontrendikasyonları neler?"))
         assertNull(Assistant.topic("Peki dozu ne kadar?"))
         assertEquals(ClinicalSection.SAFETY, Assistant.sectionsFor("Kontrendikasyonlar neler?").first())
@@ -88,5 +97,8 @@ class TurkishTest {
         assertEquals(0, accepted("Kaynaksız ifade."))
         assertEquals(0, accepted("Geçersiz atıf.", 9))
         assertEquals(1, Assistant.verify(listOf(Assistant.Draft("x", emptyList())), evidence).rejected)
+        fun heading(text: String) = Assistant.verify(listOf(Assistant.Draft("Apiksaban 5 mg verilir.", listOf(1), text)), evidence).statements.single().heading
+        assertEquals("Doz", heading("Doz:"))
+        assertEquals("", heading("Günde 40 mg apiksaban"))
     }
 }

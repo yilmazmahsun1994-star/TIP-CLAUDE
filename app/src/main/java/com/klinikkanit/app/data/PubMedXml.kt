@@ -1,6 +1,8 @@
 package com.klinikkanit.app.data
 
 import com.klinikkanit.app.domain.Article
+import com.klinikkanit.app.domain.ChapterItem
+import com.klinikkanit.app.domain.ChapterSection
 import com.klinikkanit.app.domain.LinkedNotice
 import com.klinikkanit.app.domain.TextSection
 import org.w3c.dom.Element
@@ -120,6 +122,52 @@ object PubMedXml {
         walk(body, null)
         return result
     }
+
+    /** StatPearls bölümü (BITS). [year] ve [updated] bölümün kendi "updated" tarihidir. */
+    data class ChapterBody(val year: Int?, val updated: String, val sections: List<ChapterSection>)
+
+    fun parseChapter(xml: String): ChapterBody {
+        val part = parse(xml).child("book-part") ?: throw ServiceException("StatPearls yanıtı okunamadı (beklenmeyen biçim).")
+        val meta = part.child("book-part-meta")
+        val dates = (meta?.children("pub-history").orEmpty().flatMap { it.children("date") } + meta?.children("pub-date").orEmpty())
+        val updated = dates.firstOrNull { it.getAttribute("date-type") == "updated" } ?: dates.firstOrNull()
+        val fields = listOf("year", "month", "day").map { updated?.child(it)?.text() }
+        val sections = part.child("body")?.children("sec").orEmpty().map { section ->
+            val items = mutableListOf<ChapterItem>()
+            var lead: String? = null
+            fun add(paragraph: Element, listed: Boolean) {
+                val text = paragraph.text(skip = SKIPPED, skipCitations = true)
+                val bold = paragraph.children("bold").firstOrNull()?.text(skipCitations = true)?.trimEnd(':', ' ', '.').orEmpty()
+                val starts = bold.length in 3..MAX_LEAD && text.startsWith(bold)
+                when {
+                    text.isBlank() -> Unit
+                    !listed && starts && text.length <= bold.length + 2 -> lead = bold // başlık olarak kullanılmış kalın satır
+                    !listed && starts && text.drop(bold.length).startsWith(":") -> {
+                        lead = bold
+                        items += ChapterItem(lead, text.drop(bold.length + 1).trim())
+                    }
+                    else -> items += ChapterItem(lead, text, listed)
+                }
+            }
+            fun walk(node: Element, listed: Boolean) {
+                for (child in node.children()) when (child.tagName) {
+                    "p" -> add(child, listed)
+                    "list", "list-item" -> walk(child, true)
+                    "sec" -> {
+                        lead = child.child("title")?.text()?.take(MAX_LEAD)
+                        walk(child, listed)
+                    }
+                    "disp-quote", "boxed-text" -> walk(child, listed)
+                }
+            }
+            walk(section, false)
+            ChapterSection(section.child("title")?.text().orEmpty(), items)
+        }
+        return ChapterBody(fields[0]?.toIntOrNull(), fields.filterNotNull().joinToString("-") { it.padStart(2, '0') }, sections)
+    }
+
+    private val SKIPPED = setOf("table-wrap", "fig", "disp-formula", "ref-list")
+    private const val MAX_LEAD = 80
 
     private fun parse(xml: String): Element {
         // DTD hiç okunmaz: hem ağ isteğini hem XXE sınıfı saldırıları önler.

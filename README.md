@@ -28,6 +28,10 @@ Yeni sürüm eskisinin üzerine kurulur. Artifact'ler 90 gün saklanır; süresi
 
 **Klinik Asistan** (sağ alttaki düğme):
 
+- Yanıt numaralı başlıklar, maddeler ve numaralı "Kaynaklar" listesiyle verilir. "?" düğmesi çalışma biçimini açıklar.
+- Tanım, neden, tanı ve tedavi düzeni konunun StatPearls bölümünden alınır (NCBI Bookshelf, CC BY-NC-ND 4.0, Europe PMC API). İkincil kaynaktır; çapraz doğrulamada sayılmaz.
+- Konunun bölümü yoksa yalnızca PubMed yayınları kullanılır.
+
 | | Anahtarsız | Claude API anahtarıyla |
 |---|---|---|
 | Yanıt | Soruyla ilgili kaynak cümleleri ve çevirileri | Aynı kaynaklardan derlenmiş Türkçe ifadeler |

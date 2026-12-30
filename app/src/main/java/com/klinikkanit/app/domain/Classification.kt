@@ -9,6 +9,7 @@ object StudyTypes {
 
     /** Yalnızca PubMed yayın tipine dayanır; başlık tek başına bir yayını "Kılavuz" yapmaz. */
     fun classify(types: List<String>, title: String): StudyType = when {
+        Textbook.PUBLICATION_TYPE in types -> StudyType.TEXTBOOK
         types.any { it in guidelineTypes } -> StudyType.GUIDELINE
         "Meta-Analysis" in types || "Network Meta-Analysis" in types -> StudyType.META_ANALYSIS
         "Systematic Review" in types -> StudyType.SYSTEMATIC_REVIEW

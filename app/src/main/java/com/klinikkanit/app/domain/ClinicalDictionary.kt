@@ -28,6 +28,7 @@ internal object ClinicalDictionary {
         "baslanir", "baslanmali", "baslanmalidir", "olmali", "olmalidir", "gerekir", "onerilir", "onerilen", "tercih", "edilir", "edilmeli",
         "edilmelidir", "secenek", "secenekleri", "hakkinda", "bana", "peki", "bu", "konuda", "ilac", "ilaci", "ilaclar", "ilaclari",
         "basamak", "birinci", "ikinci", "alternatif", "alternatifleri", "hastaya", "durumda", "olur", "var", "yok",
+        "nedenler", "nedenleri", "nedeni", "sebep", "sebepleri", "sebebi", "etiyoloji", "etiyolojisi", "olabilir", "olusur", "konur", "konulur", "ampirik",
         "kontrendikasyon", "kontrendikasyonu", "kontrendikasyonlar", "kontrendikasyonlari", "kontrendike",
     )
 
@@ -170,6 +171,24 @@ internal object ClinicalDictionary {
         multipl skleroz = multiple sclerosis
         guillain barre = Guillain-Barre syndrome
         miyastenia gravis = myasthenia gravis
+        miyasteni gravis = myasthenia gravis
+        myastenia gravis = myasthenia gravis
+        myasteni gravis = myasthenia gravis
+        fallop tuple sikis = fallopian tube obstruction
+        fallop tupu sikis = fallopian tube obstruction
+        fallop tuple tikan = fallopian tube obstruction
+        fallop tupu tikan = fallopian tube obstruction
+        tuple tikan = fallopian tube obstruction
+        tup tikan = fallopian tube obstruction
+        tubal tikan = fallopian tube obstruction
+        fallop tuple = fallopian tubes
+        fallop tupu = fallopian tubes
+        addison kriz = adrenal crisis
+        risk faktor = risk factors
+        risk etken = risk factors
+        sendrom = syndrome
+        hastali = disease
+        kriz = crisis
         sepsis = sepsis
         toplum kokenli pnomoni = community-acquired pneumonia
         hastane kokenli pnomoni = hospital-acquired pneumonia

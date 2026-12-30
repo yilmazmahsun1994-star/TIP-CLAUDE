@@ -14,6 +14,7 @@ enum class StudyType(val label: String, val rank: Int) {
     META_ANALYSIS("Meta-analiz", 2),
     SYSTEMATIC_REVIEW("Sistematik derleme", 3),
     RCT("Randomize kontrollü çalışma", 4),
+    TEXTBOOK("Ders kitabı bölümü", 5),
     OTHER("Diğer", 5),
 }
 

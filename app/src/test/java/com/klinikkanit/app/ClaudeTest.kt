@@ -6,6 +6,7 @@ import com.klinikkanit.app.data.ClaudeModel
 import com.klinikkanit.app.data.ClaudeService
 import com.klinikkanit.app.data.ServiceException
 import com.klinikkanit.app.domain.Article
+import com.klinikkanit.app.domain.Assistant
 import com.klinikkanit.app.domain.Quote
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -46,11 +47,11 @@ class ClaudeTest {
     )
 
     @Test fun `yanit istegi ve ayristirma`() = runBlocking {
-        reply("""{"coverage":"partial","statements":[{"text":"İfade 5 mg.","sources":[1]}]}""")
+        reply("""{"coverage":"partial","sections":[{"heading":"Doz","statements":[{"text":"İfade 5 mg.","sources":[1]}]}],"summary":[{"text":"Öz.","sources":[1]}]}""")
         val article = Article(pmid = "T1", title = "Sample", journal = "Test J", year = 2024)
         val draft = service().answer("doz?", listOf("önceki soru"), listOf(Quote("Give 5 mg.", article, "Özet")))
         assertEquals(AssistantDraft.Coverage.PARTIAL, draft.coverage)
-        assertEquals(listOf(1), draft.statements.single().sources)
+        assertEquals(listOf(Assistant.Draft("İfade 5 mg.", listOf(1), "Doz"), Assistant.Draft("Öz.", listOf(1), Assistant.SUMMARY)), draft.statements)
 
         val request = server.takeRequest()
         assertEquals("/v1/messages", request.url.encodedPath)

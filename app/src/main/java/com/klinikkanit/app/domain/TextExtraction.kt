@@ -11,8 +11,11 @@ object Sentences {
         "resp", "vol", "ca", "incl", "max", "min", "tab", "eq", "sect", "chap", "rec",
     )
 
+    private val gluedSentence = Regex("(?<=[a-z)\\d][a-zA-Z)\\d]|[A-Z]{2})(\\.\\d{0,3}\\.?)(?=[A-Z][a-z]{2})()")
+
     fun split(text: String): List<String> {
-        val clean = text.replace(Regex("\\s+"), " ").trim()
+        // Çıkarılan atıf numarası cümleleri bitiştirebilir: "with CKD.Therefore," → "with CKD. Therefore,"
+        val clean = text.replace(Regex("\\s+"), " ").replace(gluedSentence, "$1 $2").trim()
         val result = mutableListOf<String>()
         var start = 0
         for (i in clean.indices) {

@@ -106,6 +106,16 @@ object QueryBuilder {
         while (i < words.size) {
             val match = longestMatch(folded, i) ?: DrugLexicon.fromTurkish(folded[i])?.let { 1 to it }
             when {
+                match != null && match.second in classNouns -> {
+                    // "Kawasaki hastalığı" → "Kawasaki disease"; önünde özel ad yoksa ("bu hastalığın") arama terimi değildir.
+                    if (pending.isNotEmpty()) {
+                        parts += pending.joinToString(" ", postfix = " ${match.second}") { plain(it) }
+                        repeat(pending.size) { unknown.removeAt(unknown.lastIndex) }
+                        pending.clear()
+                        if (!match.second.startsWith(folded[i])) translatedAny = true
+                    }
+                    i += match.first
+                }
                 match != null -> {
                     flush()
                     parts += match.second
@@ -132,6 +142,11 @@ object QueryBuilder {
             untranslated = if (turkish) unknown.filterNot { it.all(Char::isDigit) } else emptyList(),
         )
     }
+
+    private val classNouns = setOf("syndrome", "disease", "crisis")
+
+    /** "Behçet" → "Behcet": özel adın Türkçe harfleri sadeleşir, büyük harfi kalır. */
+    private fun plain(word: String): String = word.map { c -> if (c.code < 128) c else fold(c.toString()).single().let { if (c.isUpperCase()) it.uppercaseChar() else it } }.joinToString("")
 
     private fun longestMatch(words: List<String>, start: Int): Pair<Int, String>? {
         for (length in minOf(ClinicalDictionary.longestPhrase, words.size - start) downTo 1) {

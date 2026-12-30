@@ -69,7 +69,7 @@ class LiveSearchTest {
     @Test fun asistan_soruyu_kaynakli_yanitlar() {
         val viewModel = ViewModelProvider(compose.activity)[MainViewModel::class.java]
         compose.onNodeWithContentDescription("Asistana sor").performClick()
-        compose.onNodeWithText("Septik şokta noradrenalin ne zaman başlanır?").performClick()
+        compose.onNodeWithText("Septik şokta noradrenalin ne zaman başlanır?").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 180_000) { viewModel.chat.messages.size == 2 }
         val answer = viewModel.chat.messages.last()
         assertTrue("$answer", answer is ChatMessage.Answer)

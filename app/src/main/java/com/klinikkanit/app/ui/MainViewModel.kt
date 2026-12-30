@@ -12,6 +12,7 @@ import com.klinikkanit.app.BuildConfig
 import com.klinikkanit.app.data.ApiKeys
 import com.klinikkanit.app.data.ClaudeAccess
 import com.klinikkanit.app.data.ClaudeModel
+import com.klinikkanit.app.data.ChapterService
 import com.klinikkanit.app.data.ClaudeService
 import com.klinikkanit.app.data.CrossrefService
 import com.klinikkanit.app.data.EvidenceRepository
@@ -77,7 +78,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val onDevice = OnDeviceTranslation()
 
     val translations = TranslationStore(viewModelScope) { if (settings.translateWithClaude && claude.enabled) claude else onDevice }
-    val chat = ChatController(viewModelScope, repository, claude, translations)
+    val chat = ChatController(viewModelScope, repository, ChapterService(http), claude, translations)
 
     private val currentYear = LocalDate.now().year
     var request by mutableStateOf(SearchRequest(text = "", fromYear = currentYear - 5, toYear = currentYear))

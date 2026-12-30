@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.klinikkanit.app.data.ChapterService
 import com.klinikkanit.app.data.ClaudeService
 import com.klinikkanit.app.data.CrossrefService
 import com.klinikkanit.app.data.EvidenceRepository
@@ -48,6 +49,7 @@ import com.klinikkanit.app.ui.TranslationStore
 import com.klinikkanit.app.ui.TranslationView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -163,7 +165,7 @@ class ScreenTest {
         val settings = Settings(ApplicationProvider.getApplicationContext())
         val store = store()
         val repository = EvidenceRepository(PubMedService(http, settings), CrossrefService(http), OpenAlexService(http, settings))
-        val chat = ChatController(CoroutineScope(Dispatchers.Main.immediate), repository, ClaudeService(http, settings), store)
+        val chat = ChatController(CoroutineScope(Dispatchers.Main.immediate), repository, ChapterService(http, "http://127.0.0.1:9/".toHttpUrl()), ClaudeService(http, settings), store)
         var shown = false
         showTurkish(store) {
             Box {
@@ -178,6 +180,12 @@ class ScreenTest {
         compose.onNodeWithText("Doz önerileri neler?").performClick()
         waitFor("Ağır hiperkalemide")
         capture("chat_answer")
+        compose.onNodeWithText("Kaynaklar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("[1] ", substring = true).assertExists()
+        capture("chat_sources")
+        compose.onNodeWithContentDescription("Asistan hakkında").performClick()
+        compose.onNodeWithText("Klinik Asistan nasıl çalışır?").assertIsDisplayed()
+        compose.onNodeWithText("Tamam").performClick()
         compose.onNodeWithText("Tüm kaynakları", substring = true).performScrollTo().performClick()
         assertTrue(shown)
     }

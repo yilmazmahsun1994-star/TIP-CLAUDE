@@ -1,8 +1,11 @@
 package com.klinikkanit.app.data
 
 import com.klinikkanit.app.domain.Article
+import com.klinikkanit.app.domain.Chapter
+import com.klinikkanit.app.domain.ChapterTitles
 import com.klinikkanit.app.domain.DoiCheck
 import com.klinikkanit.app.domain.TextSection
+import com.klinikkanit.app.domain.Textbook
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -66,6 +69,35 @@ class PubMedService(
         put("db", db)
         put("tool", "KlinikKanit")
         if (apiKeys.ncbi.isNotBlank()) put("api_key", apiKeys.ncbi)
+    }
+}
+
+/** NCBI Bookshelf'teki StatPearls bölümleri (CC BY-NC-ND 4.0), Europe PMC'nin resmî API'si üzerinden. */
+class ChapterService(http: OkHttpClient, private val base: HttpUrl = "https://www.ebi.ac.uk/europepmc/webservices/rest/".toHttpUrl()) {
+    private val client = ServiceClient(http, "StatPearls (Europe PMC)", minIntervalMs = { 150 })
+    private val found = mutableMapOf<String, Chapter?>()
+
+    /** Terimin kendi bölümü yoksa null; benzer başka bir konu yerine konmaz. */
+    suspend fun find(term: String): Chapter? {
+        if (term in found) return found[term]
+        val target = ChapterTitles.target(term)
+        val url = base.newBuilder().addPathSegment("search")
+            .addQueryParameter("query", "TITLE:\"${target.title.replace("\"", "")}\" AND PUBLISHER:\"StatPearls Publishing\"")
+            .addQueryParameter("format", "json").addQueryParameter("resultType", "lite").addQueryParameter("pageSize", "100")
+            .build()
+        val hits = parseJson(client.get(url), "StatPearls").obj("resultList")?.array("result").orEmpty().filterIsInstance<JsonObject>()
+            .filter { it.string("bookid")?.matches(Regex("NBK\\d+")) == true && it.string("id") != null }
+        val hit = ChapterTitles.best(hits.map { it.string("title").orEmpty().trimEnd('.') }, target.title)?.let(hits::get)
+        return hit?.let { chapter(it, target.focus) }.also { found[term] = it }
+    }
+
+    private suspend fun chapter(hit: JsonObject, focus: Regex?): Chapter {
+        val body = PubMedXml.parseChapter(client.get(base.newBuilder().addPathSegment(hit.string("bookid")!!).addPathSegment("bookXML").build()))
+        val article = Article(
+            pmid = hit.string("id")!!, title = hit.string("title")!!.trimEnd('.'), journal = "StatPearls", year = body.year,
+            published = body.updated, publicationTypes = listOf(Textbook.PUBLICATION_TYPE),
+        )
+        return Chapter(article, body.sections, focus)
     }
 }
 
