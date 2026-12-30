@@ -33,7 +33,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - run: ./gradlew assembleDebug assembleDebugAndroidTest
+      - run: ./gradlew assembleDebug assembleDebugAndroidTest -Pemulator
 
       - name: Emülatörde testler
         uses: reactivecircus/android-emulator-runner@v2
@@ -43,7 +43,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest
+          script: |
+            adb logcat -G 8M
+            ./gradlew connectedDebugAndroidTest -Pemulator || touch /tmp/basarisiz; adb logcat -d -v raw -s CEVIRI; test ! -e /tmp/basarisiz
 
       - uses: actions/upload-artifact@v7
         if: always()

@@ -33,7 +33,7 @@ class EvidenceRepository(
     private val openAlex: OpenAlexService,
 ) {
     fun search(request: SearchRequest): Flow<SearchProgress> = flow {
-        val terms = QueryBuilder.translate(request.text)
+        val terms = request.terms ?: QueryBuilder.translate(request.text)
         val warnings = mutableListOf<String>()
         if (terms.untranslated.isNotEmpty()) {
             warnings += "Terim sözlüğünde bulunmayan ve olduğu gibi aranan sözcükler: ${terms.untranslated.joinToString()}. " +

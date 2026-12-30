@@ -25,6 +25,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "NCBI_API_KEY", secret("NCBI_API_KEY"))
         buildConfigField("String", "OPENALEX_API_KEY", secret("OPENALEX_API_KEY"))
+        // Çeviri kütüphanesi her işlemci türü için ayrı dosya taşır; x86_64 yalnızca emülatör testinde eklenir (-Pemulator).
+        ndk.abiFilters += if (providers.gradleProperty("emulator").isPresent) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a")
     }
 
     signingConfigs {
@@ -36,6 +38,9 @@ android {
             keyPassword = "android"
         }
     }
+
+    // Sıkıştırılmış .so: indirilen APK yarı yarıya küçülür.
+    packaging.jniLibs.useLegacyPackaging = true
 
     buildFeatures {
         compose = true
@@ -67,6 +72,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.mlkit.translate)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

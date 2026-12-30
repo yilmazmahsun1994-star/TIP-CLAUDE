@@ -1,11 +1,13 @@
 package com.klinikkanit.app
 
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -15,7 +17,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.klinikkanit.app.domain.DoiCheck
+import com.klinikkanit.app.ui.ChatMessage
 import com.klinikkanit.app.ui.MainViewModel
+import com.klinikkanit.app.ui.TranslationStore
+import com.klinikkanit.app.ui.texts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,6 +50,37 @@ class LiveSearchTest {
         compose.onNodeWithText("Kaynak Karşılaştırma Tablosu").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Çapraz doğrulama").fetchSemanticsNodes().isNotEmpty() }
         screenshot("comparison")
+
+        // Gerçek cümlelerin gerçek çevirileri günlüğe yazılır; CI bunu gösterir ve kalite okunarak denetlenir.
+        val store = viewModel.translations
+        compose.waitUntil(timeoutMillis = 600_000) { store.status is TranslationStore.Status.Idle || store.status is TranslationStore.Status.Failed }
+        assertEquals(TranslationStore.Status.Idle, store.status)
+        val texts = report.texts()
+        assertEquals(emptyList<String>(), texts.filter { it !in store.results })
+        texts.forEach { text ->
+            val result = store.results.getValue(text)
+            Log.i("CEVIRI", "EN $text\nTR ${result.text}\n!! ${result.warnings}")
+        }
+        val suspicious = texts.count { store.results.getValue(it).warnings.isNotEmpty() }
+        Log.i("CEVIRI", "TOPLAM ${texts.size} metin, $suspicious uyarı")
+        assertTrue("uyarı oranı $suspicious/${texts.size}", suspicious < texts.size / 2)
+    }
+
+    @Test fun asistan_soruyu_kaynakli_yanitlar() {
+        val viewModel = ViewModelProvider(compose.activity)[MainViewModel::class.java]
+        compose.onNodeWithContentDescription("Asistana sor").performClick()
+        compose.onNodeWithText("Septik şokta noradrenalin ne zaman başlanır?").performClick()
+        compose.waitUntil(timeoutMillis = 180_000) { viewModel.chat.messages.size == 2 }
+        val answer = viewModel.chat.messages.last()
+        assertTrue("$answer", answer is ChatMessage.Answer)
+        answer as ChatMessage.Answer
+        assertTrue(answer.statements.isNotEmpty())
+        assertTrue(answer.statements.all { it.sources.isNotEmpty() })
+        val store = viewModel.translations
+        compose.waitUntil(timeoutMillis = 300_000) { answer.statements.all { it.text in store.results } || store.status is TranslationStore.Status.Failed }
+        answer.statements.forEach { Log.i("CEVIRI", "ASISTAN ${it.sources.first().article.shortName}: ${store.results[it.text]}") }
+        Log.i("CEVIRI", "ASISTAN ${answer.notes}")
+        screenshot("chat")
     }
 
     private fun screenshot(name: String) {

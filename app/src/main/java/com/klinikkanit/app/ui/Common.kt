@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.klinikkanit.app.domain.Article
 
+/** Sağ alttaki asistan düğmesinin son satırı örtmemesi için liste sonunda bırakılan boşluk (dp). */
+const val FAB_SPACE = 96
+
 const val NO_DATA = "Bu konuda doğrulanmış güncel veri bulunamadı."
 
 @Composable
@@ -83,10 +86,11 @@ fun Link(text: String, onClick: () -> Unit) = Text(
 fun SourceLine(article: Article, location: String? = null, copyText: String? = null) {
     val open = rememberLinkOpener()
     val copy = rememberCopier()
+    val turkish = copyText?.let { inTurkish(it) }?.takeIf { it != copyText }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Link("${article.shortName} · PMID ${article.pmid}") { open(article.pubmedUrl) }
         article.doiUrl?.let { Link("DOI") { open(it) } }
-        Link("Kopyala") { copy(copyText?.let { "\"$it\"\n${article.reference()}" } ?: article.reference()) }
+        Link("Kopyala") { copy(copyText?.let { listOfNotNull(turkish, "\"$it\"", article.reference()).joinToString("\n") } ?: article.reference()) }
     }
     if (location != null) {
         Text(location, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

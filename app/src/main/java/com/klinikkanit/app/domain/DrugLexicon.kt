@@ -43,6 +43,23 @@ object DrugLexicon {
         voclosporin voriconazole warfarin zoledronate
     """.trim().split(Regex("\\s+")).toSet()
 
+    /** Türkçe yazılışı İngilizceye bağlayan ortak ses biçimi: "seftriakson" ve "ceftriaxone" → "seftriakson". */
+    private fun sound(word: String): String = word.lowercase()
+        .replace("ph", "f").replace("th", "t").replace("x", "ks").replace("ck", "k").replace(Regex("c(?=[eiy])"), "s")
+        .replace('c', 'k').replace('y', 'i').replace('w', 'v').replace(Regex("(.)\\1"), "$1").removeSuffix("e")
+
+    private val bySound: Map<String, String> by lazy { names.filter { it.length >= 6 }.associateBy(::sound) }
+    private val caseSuffix = Regex("[nys]?[aeiu]?[nmlrdt]?[aeiu]?[nr]?")
+
+    /** Türkçe yazılmış (gerekirse çekimli) ilaç adının İngilizcesi: "semaglutidin" → semaglutide. [folded] sade harflidir. */
+    fun fromTurkish(folded: String): String? {
+        if (folded in names) return null
+        val word = sound(folded)
+        bySound[word]?.let { return it }
+        return bySound.entries.filter { (sound, _) -> word.startsWith(sound) && caseSuffix.matches(word.substring(sound.length)) }
+            .maxByOrNull { it.key.length }?.value
+    }
+
     private val classes: Map<String, Regex> = mapOf(
         "SGLT2 inhibitors" to "SGLT-?2 inhibitors?|sodium[- ]glucose co-?transporter[- ]2 inhibitors?",
         "GLP-1 receptor agonists" to "GLP-?1 (?:receptor agonists?|RAs?)|glucagon-like peptide-1 receptor agonists?",

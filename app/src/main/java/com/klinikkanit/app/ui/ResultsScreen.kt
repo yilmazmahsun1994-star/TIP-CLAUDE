@@ -60,19 +60,27 @@ import com.klinikkanit.app.domain.SearchRequest
 import com.klinikkanit.app.domain.StudyFacts
 import com.klinikkanit.app.domain.StudyType
 import com.klinikkanit.app.domain.TaggedQuote
+import com.klinikkanit.app.domain.TurkishLabels
 
 private const val COLLAPSED = 4
+
+/** Tek kaynakta geçen ifadelerden gösterilen en fazla sayı. */
+const val SINGLE_SHOWN = 30
 private const val NOT_STATED = "Özette belirtilmemiş"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResultsScreen(request: SearchRequest, state: SearchState, onBack: () -> Unit, onRetry: () -> Unit) {
+fun ResultsScreen(request: SearchRequest, state: SearchState, onBack: () -> Unit, onRetry: () -> Unit, onToggleLanguage: () -> Unit = {}) {
+    val turkish = LocalTranslation.current.turkish
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(request.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
+                },
+                actions = {
+                    TextButton(onClick = onToggleLanguage) { Text(if (turkish) "İngilizce" else "Türkçe") }
                 },
             )
         },
@@ -121,9 +129,10 @@ private fun Report(report: EvidenceReport, complete: Boolean) {
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, FAB_SPACE.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (report.articles.isNotEmpty()) item { TranslationStatus() }
             when {
                 report.articles.isEmpty() -> empty(report)
                 tab == 0 -> summary(report)
@@ -187,7 +196,11 @@ private fun LazyListScope.summary(report: EvidenceReport) {
 
     item {
         Text(
-            "Aşağıdaki cümleler kaynaklardan değiştirilmeden alınmıştır (yalnızca tam metindeki atıf numaraları çıkarılır).",
+            if (LocalTranslation.current.turkish) {
+                "Aşağıdaki cümleler kaynaklardan seçilip otomatik çevrilir. Özgün cümle her kartta tek dokunuşla açılır."
+            } else {
+                "Aşağıdaki cümleler kaynaklardan değiştirilmeden alınmıştır (yalnızca tam metindeki atıf numaraları çıkarılır)."
+            },
             Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -223,7 +236,7 @@ private fun <T> LazyListScope.expandable(key: String, all: List<T>, id: (T) -> S
 
 @Composable
 private fun GuidelineCard(article: Article) = Panel {
-    Text(article.title, style = MaterialTheme.typography.titleSmall)
+    Bilingual(article.title, MaterialTheme.typography.titleSmall)
     Text(
         listOfNotNull(article.organisation?.let { "Kurum: $it" }, article.journal.ifBlank { null }).joinToString(" · "),
         style = MaterialTheme.typography.bodyMedium,
@@ -256,9 +269,9 @@ private fun UpdateStatus(article: Article) {
 
 @Composable
 private fun QuoteCard(item: TaggedQuote) = Panel {
-    Tags(item.tags)
-    Text(item.quote.text, style = MaterialTheme.typography.bodyLarge)
-    SourceLine(item.quote.article, "${item.quote.article.studyType.label} · ${item.quote.location}", item.quote.text)
+    Tags(item.tags.map { statistic(it) })
+    Bilingual(item.quote.text, MaterialTheme.typography.bodyLarge)
+    SourceLine(item.quote.article, "${item.quote.article.studyType.label} · ${TurkishLabels.location(item.quote.location)}", item.quote.text)
 }
 
 // ---------- Kaynaklar ----------
@@ -266,24 +279,24 @@ private fun QuoteCard(item: TaggedQuote) = Panel {
 @Composable
 private fun ArticleCard(article: Article, facts: StudyFacts) = Panel {
     Tags(listOfNotNull(article.studyType.label, article.organisation, "Tam metin tarandı".takeIf { article.fullText.isNotEmpty() }))
-    Text(article.title, style = MaterialTheme.typography.titleSmall)
+    Bilingual(article.title, MaterialTheme.typography.titleSmall)
     Text("${article.journal} · ${article.published}", style = MaterialTheme.typography.bodyMedium)
     UpdateStatus(article)
     DoiStatus(article)
     article.citedBy?.let { Field("Atıf (OpenAlex)", "$it") }
     if (article.abstract.isEmpty()) Notice("PubMed kaydında özet yok; sayısal veri çıkarılamadı.")
     if (article.studyType != StudyType.GUIDELINE && article.abstract.isNotEmpty()) {
-        facts.includedStudies?.let { Field("Dahil edilen çalışma", it) }
-        Field("Örneklem büyüklüğü (n)", facts.sampleSize ?: NOT_STATED)
-        Field("Etki büyüklüğü ve güven aralığı", facts.effects.joinToString("\n").ifEmpty { NOT_STATED })
+        facts.includedStudies?.let { Field("Dahil edilen çalışma", inTurkish(it)) }
+        Field("Örneklem büyüklüğü (n)", facts.sampleSize?.let { inTurkish(it) } ?: NOT_STATED)
+        Field("Etki büyüklüğü ve güven aralığı", facts.effects.map { statistic(it) }.joinToString("\n").ifEmpty { NOT_STATED })
         Field("p değeri", facts.pValues.joinToString(" · ").ifEmpty { NOT_STATED })
-        Field("NNT / NNH", facts.nnt.joinToString("\n").ifEmpty { NOT_STATED })
+        Field("NNT / NNH", facts.nnt.map { statistic(it) }.joinToString("\n").ifEmpty { NOT_STATED })
     }
-    if (facts.evidenceGrades.isNotEmpty()) Field("Kanıt düzeyi", facts.evidenceGrades.joinToString("\n"))
+    if (facts.evidenceGrades.isNotEmpty()) Field("Kanıt düzeyi", facts.evidenceGrades.map { statistic(it) }.joinToString("\n"))
     if (facts.findings.isNotEmpty()) {
         HorizontalDivider()
-        Text("Temel bulgular (kaynaktan birebir)", style = MaterialTheme.typography.labelLarge)
-        facts.findings.forEach { Text("• ${it.text}", style = MaterialTheme.typography.bodyMedium) }
+        Text("Temel bulgular", style = MaterialTheme.typography.labelLarge)
+        facts.findings.forEach { Bilingual(it.text, MaterialTheme.typography.bodyMedium, prefix = "• ") }
     }
     SourceLine(article)
 }
@@ -298,6 +311,9 @@ private fun DoiStatus(article: Article) {
         color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     )
 }
+
+@Composable
+private fun statistic(text: String): String = if (LocalTranslation.current.turkish) TurkishLabels.statistic(text) else text
 
 private fun DoiCheck.describe(): String = when (this) {
     DoiCheck.Verified -> "✓ Crossref ile doğrulandı"
@@ -331,7 +347,7 @@ private fun LazyListScope.comparison(report: EvidenceReport) {
             var open by rememberSaveable { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextButton(onClick = { open = !open }) { Text(if (open) "Gizle" else "${single.size} ifadeyi göster") }
-                if (open) single.take(30).forEach { CrossCheckCard(it) }
+                if (open) single.take(SINGLE_SHOWN).forEach { CrossCheckCard(it) }
             }
         }
     }
@@ -352,22 +368,22 @@ private fun CrossCheckCard(check: CrossCheck) = Panel {
     check.claims.take(8).forEach { claim ->
         HorizontalDivider()
         Text(claim.value, style = MaterialTheme.typography.titleSmall)
-        Text(claim.quote.text, style = MaterialTheme.typography.bodyMedium)
-        SourceLine(claim.quote.article, claim.quote.location, claim.quote.text)
+        Bilingual(claim.quote.text, MaterialTheme.typography.bodyMedium)
+        SourceLine(claim.quote.article, TurkishLabels.location(claim.quote.location), claim.quote.text)
     }
     if (check.claims.size > 8) Text("+${check.claims.size - 8} ifade daha", style = MaterialTheme.typography.bodySmall)
 }
 
-private data class TableColumn(val title: String, val width: Int, val value: (Article, StudyFacts) -> String)
+private data class TableColumn(val title: String, val width: Int, val value: @Composable (Article, StudyFacts) -> String)
 
 private val columns = listOf(
     TableColumn("Kaynak", 150) { a, _ -> "${a.shortName}\nPMID ${a.pmid}" },
     TableColumn("Çalışma tipi", 120) { a, _ -> a.studyType.label },
-    TableColumn("n", 150) { _, f -> f.sampleSize ?: "–" },
-    TableColumn("Etki (güven aralığı)", 240) { _, f -> f.effects.take(3).joinToString("\n").ifEmpty { "–" } },
+    TableColumn("n", 150) { _, f -> f.sampleSize?.let { inTurkish(it) } ?: "–" },
+    TableColumn("Etki (güven aralığı)", 240) { _, f -> f.effects.take(3).map { statistic(it) }.joinToString("\n").ifEmpty { "–" } },
     TableColumn("p", 100) { _, f -> f.pValues.take(3).joinToString("\n").ifEmpty { "–" } },
-    TableColumn("NNT / NNH", 130) { _, f -> f.nnt.joinToString("\n").ifEmpty { "–" } },
-    TableColumn("Kanıt düzeyi", 170) { _, f -> f.evidenceGrades.take(4).joinToString("\n").ifEmpty { "–" } },
+    TableColumn("NNT / NNH", 130) { _, f -> f.nnt.map { statistic(it) }.joinToString("\n").ifEmpty { "–" } },
+    TableColumn("Kanıt düzeyi", 170) { _, f -> f.evidenceGrades.take(4).map { statistic(it) }.joinToString("\n").ifEmpty { "–" } },
     TableColumn("DOI", 150) { a, _ -> if (a.doi == null) "Yok" else a.doiCheck.describe() },
     TableColumn("Durum", 150) { a, _ -> a.notices.joinToString("\n") { it.type.label }.ifEmpty { "Bildirim yok" } },
 )

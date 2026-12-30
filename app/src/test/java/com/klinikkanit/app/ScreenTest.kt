@@ -1,18 +1,30 @@
 package com.klinikkanit.app
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import com.klinikkanit.app.data.ClaudeService
+import com.klinikkanit.app.data.CrossrefService
+import com.klinikkanit.app.data.EvidenceRepository
+import com.klinikkanit.app.data.OpenAlexService
+import com.klinikkanit.app.data.PubMedService
+import com.klinikkanit.app.data.TranslationEngine
 import com.klinikkanit.app.domain.Article
 import com.klinikkanit.app.domain.ClinicalSummary
 import com.klinikkanit.app.domain.CrossChecker
@@ -24,11 +36,20 @@ import com.klinikkanit.app.domain.SearchRequest
 import com.klinikkanit.app.domain.SourceFilter
 import com.klinikkanit.app.domain.TextSection
 import com.klinikkanit.app.ui.AppTheme
+import com.klinikkanit.app.ui.ChatController
+import com.klinikkanit.app.ui.ChatOverlay
 import com.klinikkanit.app.ui.HomeScreen
+import com.klinikkanit.app.ui.LocalTranslation
 import com.klinikkanit.app.ui.NO_DATA
 import com.klinikkanit.app.ui.ResultsScreen
 import com.klinikkanit.app.ui.SearchState
 import com.klinikkanit.app.ui.Settings
+import com.klinikkanit.app.ui.TranslationStore
+import com.klinikkanit.app.ui.TranslationView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,6 +121,65 @@ class ScreenTest {
         compose.onNodeWithText("✓ Crossref ile doğrulandı", substring = true).assertIsDisplayed()
         capture("sources")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("P=0.004"))
+    }
+
+    /** Makine çevirisinin yerine geçer; ikinci cümlede bilerek sayı hatası yapar. */
+    private object FakeTranslation : TranslationEngine {
+        override val name = "Deneme çevirisi"
+        override val batchSize = 1
+        override suspend fun translate(texts: List<String>) = texts.map { text ->
+            when {
+                "calcium gluconate" in text -> "Ağır hiperkalemide intravenöz kalsiyum glukonat 1 g öneriyoruz (1B)."
+                "diagnosed by" in text -> "Hiperkalemi 50 laboratuvar testi ile tanınır."
+                "guideline" in text -> "KDIGO örnek kılavuzu (yapay test verisi)"
+                else -> null
+            }
+        }
+    }
+
+    private fun store() = TranslationStore(CoroutineScope(Dispatchers.Main.immediate)) { FakeTranslation }
+
+    private fun showTurkish(store: TranslationStore, content: @Composable () -> Unit) = show {
+        CompositionLocalProvider(LocalTranslation provides TranslationView(store, true)) { content() }
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(20_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `sonuclar turkce ve ozgun metin acilabilir`() {
+        val store = store()
+        showTurkish(store) { ResultsScreen(request, SearchState(report = sample, complete = true), {}, {}) }
+        waitFor("KDIGO örnek kılavuzu")
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Hiperkalemi 50 laboratuvar testi ile tanınır."))
+        compose.onNodeWithText("sayılar özgün metinle aynı değil", substring = true).assertExists()
+        compose.onNodeWithText("Hyperkalemia is diagnosed by laboratory testing.").assertExists()
+        list.performScrollToNode(hasText("Ağır hiperkalemide intravenöz kalsiyum glukonat 1 g öneriyoruz (1B)."))
+        capture("summary_tr")
+        compose.onAllNodesWithText("We recommend intravenous calcium gluconate", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun `asistan penceresi`() {
+        val http = OkHttpClient()
+        val settings = Settings(ApplicationProvider.getApplicationContext())
+        val store = store()
+        val repository = EvidenceRepository(PubMedService(http, settings), CrossrefService(http), OpenAlexService(http, settings))
+        val chat = ChatController(CoroutineScope(Dispatchers.Main.immediate), repository, ClaudeService(http, settings), store)
+        var shown = false
+        showTurkish(store) {
+            Box {
+                ResultsScreen(request, SearchState(report = sample, complete = true), {}, {})
+                ChatOverlay(chat, sample) { shown = true }
+            }
+        }
+        capture("chat_button")
+        compose.onNodeWithContentDescription("Asistana sor").performClick()
+        compose.onNodeWithText("Doz önerileri neler?").assertIsDisplayed()
+        capture("chat_empty")
+        compose.onNodeWithText("Doz önerileri neler?").performClick()
+        waitFor("Ağır hiperkalemide")
+        capture("chat_answer")
+        compose.onNodeWithText("Tüm kaynakları", substring = true).performScrollTo().performClick()
+        assertTrue(shown)
     }
 
     @Test fun `sonuc yoksa acik uyari`() {

@@ -52,6 +52,9 @@ object QueryBuilder {
     /** Çekim eki için izin verilen en fazla fazladan harf ("yetmezli" + "gindeki"). */
     private const val MAX_SUFFIX = 7
 
+    /** Üç harfli kökler ("şok", "doz") yalnızca bu eklerle eşleşir; serbest ek başka sözcükleri de yakalardı. */
+    private val shortSuffixes = setOf("a", "e", "i", "u", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "in", "un", "lu", "li", "lar", "ler", "lari", "leri", "unda", "inda", "unu", "ini")
+
     private const val EXCLUDED = "Retracted Publication[pt] OR Comment[pt] OR Letter[pt] OR Editorial[pt] OR " +
         "News[pt] OR Clinical Trial Protocol[pt] OR (animals[mh] NOT humans[mh]) OR " +
         // Henüz MeSH ile dizinlenmemiş veteriner yayınları
@@ -101,7 +104,7 @@ object QueryBuilder {
 
         var i = 0
         while (i < words.size) {
-            val match = longestMatch(folded, i)
+            val match = longestMatch(folded, i) ?: DrugLexicon.fromTurkish(folded[i])?.let { 1 to it }
             when {
                 match != null -> {
                     flush()
@@ -143,7 +146,7 @@ object QueryBuilder {
     }
 
     private fun matches(word: String, stem: String): Boolean =
-        word == stem || (stem.length >= 4 && word.startsWith(stem) && word.length - stem.length <= MAX_SUFFIX)
+        word == stem || (stem.length == 3 && word.startsWith(stem) && word.substring(3) in shortSuffixes) || (stem.length >= 4 && word.startsWith(stem) && word.length - stem.length <= MAX_SUFFIX)
 
     fun pubmedQuery(request: SearchRequest, terms: TranslatedQuery, source: SourceFilter): String {
         val type = when (source) {

@@ -48,7 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.klinikkanit.app.data.ClaudeModel
 import com.klinikkanit.app.domain.QueryBuilder
 import com.klinikkanit.app.domain.SearchRequest
 import com.klinikkanit.app.domain.SourceFilter
@@ -166,7 +170,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             PortalLinks(request.text)
-            Disclaimer(Modifier.padding(bottom = 24.dp))
+            Disclaimer(Modifier.padding(bottom = FAB_SPACE.dp))
         }
     }
 }
@@ -225,7 +229,7 @@ fun PortalLinks(query: String) {
 
 @Composable
 fun Disclaimer(modifier: Modifier = Modifier) = Text(
-    "Hekimler için literatür tarama aracıdır; tıbbi cihaz değildir. Cümleler kaynaktan otomatik seçilir, bağlamı eksik olabilir. " +
+    "Hekimler için literatür tarama aracıdır; tıbbi cihaz değildir. Cümleler kaynaktan otomatik seçilir ve makineyle çevrilir; bağlamı eksik, çevirisi hatalı olabilir. " +
         "Doz ve tedavi kararından önce özgün kaynağı ve güncel KÜB'ü açıp doğrulayın.",
     modifier,
     style = MaterialTheme.typography.bodySmall,
@@ -236,12 +240,23 @@ fun Disclaimer(modifier: Modifier = Modifier) = Text(
 private fun SettingsDialog(settings: Settings, onClose: () -> Unit) {
     var ncbi by rememberSaveable { mutableStateOf(settings.userNcbiKey) }
     var openAlex by rememberSaveable { mutableStateOf(settings.userOpenAlexKey) }
+    var claude by rememberSaveable { mutableStateOf(settings.claudeKey) }
+    var model by rememberSaveable { mutableStateOf(settings.claudeModel) }
+    var translate by rememberSaveable { mutableStateOf(settings.translateWithClaude) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("API anahtarları (isteğe bağlı)") },
+        title = { Text("Ayarlar") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Uygulama anahtarsız çalışır. Girilen anahtarlar yalnızca bu cihazda saklanır.")
+                Text("Uygulama anahtarsız çalışır: çeviri ücretsizdir ve cihazda yapılır. Girilen anahtarlar yalnızca bu cihazda saklanır.")
+                KeyField(claude, { claude = it }, "Claude API anahtarı", "Asistan kaynaklardan derli toplu Türkçe yanıt yazar. Ücretlidir; soru ve kaynak cümleleri Anthropic'e gönderilir", secret = true)
+                if (claude.isNotBlank()) {
+                    Text("Model (1 milyon token için girdi / çıktı ücreti)", style = MaterialTheme.typography.labelLarge)
+                    ClaudeModel.entries.forEach { option ->
+                        FilterChip(selected = model == option, onClick = { model = option }, label = { Text("${option.label} · ${option.price}") })
+                    }
+                    Toggle("Çevirileri de Claude yapsın", "Daha doğru, ancak her arama ücretlendirilir", translate) { translate = it }
+                }
                 KeyField(ncbi, { ncbi = it }, "NCBI", "PubMed istek sınırını 3'ten 10/sn'ye çıkarır")
                 KeyField(openAlex, { openAlex = it }, "OpenAlex", "Atıf sayısı ve ek geri çekme denetimi sağlar")
             }
@@ -250,6 +265,9 @@ private fun SettingsDialog(settings: Settings, onClose: () -> Unit) {
             TextButton(onClick = {
                 settings.userNcbiKey = ncbi
                 settings.userOpenAlexKey = openAlex
+                settings.claudeKey = claude
+                settings.claudeModel = model
+                settings.translateWithClaude = translate
                 onClose()
             }) { Text("Kaydet") }
         },
@@ -258,10 +276,12 @@ private fun SettingsDialog(settings: Settings, onClose: () -> Unit) {
 }
 
 @Composable
-private fun KeyField(value: String, onChange: (String) -> Unit, label: String, help: String) = OutlinedTextField(
+private fun KeyField(value: String, onChange: (String) -> Unit, label: String, help: String, secret: Boolean = false) = OutlinedTextField(
     value = value,
     onValueChange = onChange,
     label = { Text(label) },
     supportingText = { Text(help) },
     singleLine = true,
+    visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
 )

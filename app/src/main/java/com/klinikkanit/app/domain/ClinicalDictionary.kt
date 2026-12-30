@@ -22,6 +22,13 @@ internal object ClinicalDictionary {
         "tani", "tanisi", "tedavi", "tedavisi", "tedavisinde", "yonetimi", "yonetim", "yaklasim", "yaklasimi",
         "kilavuz", "kilavuzu", "kilavuzlari", "guncel", "oneri", "onerileri", "kriterleri", "kriteri",
         "hasta", "hastada", "hastalarda", "hastalar", "hastalarinda", "hastasinda", "durumunda",
+        // Asistana yazılan soru cümlelerinin kalıp sözcükleri
+        "mi", "mu", "midir", "mudur", "kac", "kadar", "zaman", "ilk", "neler", "nelerdir", "neden", "kime", "kimlere", "nasildir",
+        "verilir", "verilmeli", "verilmelidir", "kullanilir", "kullanilmali", "kullanilmalidir", "yapilir", "yapilmali", "yapilmalidir",
+        "baslanir", "baslanmali", "baslanmalidir", "olmali", "olmalidir", "gerekir", "onerilir", "onerilen", "tercih", "edilir", "edilmeli",
+        "edilmelidir", "secenek", "secenekleri", "hakkinda", "bana", "peki", "bu", "konuda", "ilac", "ilaci", "ilaclar", "ilaclari",
+        "basamak", "birinci", "ikinci", "alternatif", "alternatifleri", "hastaya", "durumda", "olur", "var", "yok",
+        "kontrendikasyon", "kontrendikasyonu", "kontrendikasyonlar", "kontrendikasyonlari", "kontrendike",
     )
 
     private const val SOURCE = """
@@ -378,6 +385,7 @@ internal object ClinicalDictionary {
         noradrenalin = norepinephrine
         vazopressin = vasopressin
         insulin = insulin
+        insulinom = insulinoma
         metformin = metformin
         dapagliflozin = dapagliflozin
         empagliflozin = empagliflozin

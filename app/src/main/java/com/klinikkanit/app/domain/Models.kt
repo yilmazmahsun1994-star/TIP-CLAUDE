@@ -25,6 +25,8 @@ data class SearchRequest(
     val specialty: Specialty = Specialty.GENERAL,
     val highImpactOnly: Boolean = false,
     val nationalOnly: Boolean = false,
+    /** Asistanın belirlediği İngilizce arama terimleri; null ise [text] sözlükle çevrilir. */
+    val terms: TranslatedQuery? = null,
 )
 
 /** Kaynak metnin bir parçası; [label] özgün bölüm başlığıdır (ör. "RESULTS"). */
