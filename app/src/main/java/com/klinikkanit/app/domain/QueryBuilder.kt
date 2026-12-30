@@ -1,0 +1,136 @@
+package com.klinikkanit.app.domain
+
+/**
+ * [english] PubMed'e gönderilen konu parçaları, [untranslated] sözlükte bulunmayıp olduğu gibi gönderilen
+ * Türkçe sorgu sözcükleridir. Kullanıcı ikisini de ekranda görür; çeviri asla gizli yapılmaz.
+ */
+data class TranslatedQuery(
+    val english: List<String>,
+    val untranslated: List<String> = emptyList(),
+    /** Kullanıcı PubMed sözdizimi yazdıysa sorgu hiç değiştirilmez. */
+    val raw: Boolean = false,
+) {
+    val display: String get() = english.joinToString(" + ")
+    val topic: String get() = if (raw) "(${english.single()})" else english.joinToString(" AND ") { "($it)" }
+
+    /** Cümlelerin konuyla ilgisini ölçmek için kullanılan sözcükler. */
+    val keywords: Set<String> by lazy {
+        english.flatMap { it.lowercase().split(Regex("[^a-z0-9]+")) }
+            .filter { it.length >= 4 && it !in setOf("acute", "chronic", "disease", "diseases", "syndrome", "with") }
+            .toSet()
+    }
+}
+
+object QueryBuilder {
+    private val pubmedSyntax = Regex("\\[[A-Za-z :]+]|\\b(AND|OR|NOT)\\b")
+
+    /** Çekim eki için izin verilen en fazla fazladan harf ("yetmezli" + "gindeki"). */
+    private const val MAX_SUFFIX = 7
+
+    private const val EXCLUDED = "Retracted Publication[pt] OR Comment[pt] OR Letter[pt] OR Editorial[pt] OR " +
+        "News[pt] OR Clinical Trial Protocol[pt]"
+
+    private const val NATIONAL = "Turkey[ti] OR Turkish[ti] OR Turkiye[ti] OR Turkey[pl] OR Turkey[ad] OR Turkiye[ad]"
+
+    private val highImpact = listOf(
+        "N Engl J Med", "Lancet", "JAMA", "BMJ", "Cochrane Database Syst Rev", "Ann Intern Med", "Nat Med",
+        "JAMA Intern Med", "Circulation", "Eur Heart J", "J Am Coll Cardiol", "Kidney Int", "J Am Soc Nephrol",
+        "Am J Kidney Dis", "Lancet Respir Med", "Lancet Infect Dis", "Lancet Diabetes Endocrinol", "Lancet Neurol",
+        "Clin Infect Dis", "Intensive Care Med", "Am J Respir Crit Care Med", "Diabetes Care", "Gut", "Blood",
+    ).joinToString(" OR ") { "\"$it\"[ta]" }
+
+    fun fold(text: String): String = buildString {
+        for (c in text) append(
+            when (c) {
+                'İ', 'I', 'ı', 'î', 'Î' -> 'i'
+                'ş', 'Ş' -> 's'
+                'ğ', 'Ğ' -> 'g'
+                'ü', 'Ü', 'û' -> 'u'
+                'ö', 'Ö' -> 'o'
+                'ç', 'Ç' -> 'c'
+                'â', 'Â' -> 'a'
+                else -> c.lowercaseChar()
+            },
+        )
+    }
+
+    fun translate(input: String): TranslatedQuery {
+        val text = input.trim()
+        if (pubmedSyntax.containsMatchIn(text)) return TranslatedQuery(listOf(text), raw = true)
+
+        val words = text.split(Regex("[\\s,;:?!()\"/]+")).filter { it.isNotBlank() }
+        if (words.size == 1 && fold(words[0]) == "gut") return TranslatedQuery(listOf("gout"))
+
+        val folded = words.map { fold(it.substringBefore('\'').substringBefore('’')) }
+        val parts = mutableListOf<String>()
+        val unknown = mutableListOf<String>()
+        val pending = mutableListOf<String>()
+        var translatedAny = false
+        fun flush() {
+            if (pending.isNotEmpty()) parts += pending.joinToString(" ")
+            pending.clear()
+        }
+
+        var i = 0
+        while (i < words.size) {
+            val match = longestMatch(folded, i)
+            when {
+                match != null -> {
+                    flush()
+                    parts += match.second
+                    // "sepsis" gibi iki dilde aynı yazılan sözcükler sorgunun Türkçe olduğunu göstermez.
+                    val source = folded.subList(i, i + match.first).joinToString(" ")
+                    if (!match.second.lowercase().startsWith(source)) translatedAny = true
+                    i += match.first
+                }
+                folded[i] in ClinicalDictionary.ignored -> {
+                    flush()
+                    i++
+                }
+                else -> {
+                    pending += words[i]
+                    unknown += words[i]
+                    i++
+                }
+            }
+        }
+        flush()
+        val turkish = translatedAny || text.any { it in "ışğİŞĞ" }
+        return TranslatedQuery(
+            english = parts.distinct().ifEmpty { listOf(text) },
+            untranslated = if (turkish) unknown.filterNot { it.all(Char::isDigit) } else emptyList(),
+        )
+    }
+
+    private fun longestMatch(words: List<String>, start: Int): Pair<Int, String>? {
+        for (length in minOf(ClinicalDictionary.longestPhrase, words.size - start) downTo 1) {
+            val slice = words.subList(start, start + length)
+            // Aynı uzunlukta birden çok kök uyarsa en uzun (en özgül) kök seçilir.
+            ClinicalDictionary.phrases.entries
+                .filter { (stems, _) -> stems.size == length && stems.indices.all { matches(slice[it], stems[it]) } }
+                .maxByOrNull { (stems, _) -> stems.sumOf { it.length } }
+                ?.let { return length to it.value }
+        }
+        return null
+    }
+
+    private fun matches(word: String, stem: String): Boolean =
+        word == stem || (stem.length >= 4 && word.startsWith(stem) && word.length - stem.length <= MAX_SUFFIX)
+
+    fun pubmedQuery(request: SearchRequest, terms: TranslatedQuery, source: SourceFilter): String {
+        val type = when (source) {
+            SourceFilter.GUIDELINE -> "Practice Guideline[pt] OR Guideline[pt]"
+            SourceFilter.META_ANALYSIS -> "Meta-Analysis[pt] OR Systematic Review[pt] OR \"Cochrane Database Syst Rev\"[ta]"
+            SourceFilter.RCT -> "Randomized Controlled Trial[pt]"
+        }
+        return buildList {
+            add(terms.topic)
+            add("($type)")
+            request.specialty.pubmed?.let { add("($it)") }
+            // Kılavuzlar çoğunlukla dernek dergilerinde çıkar; dergi süzgeci onlara uygulanmaz.
+            if (request.highImpactOnly && source != SourceFilter.GUIDELINE) add("($highImpact)")
+            if (request.nationalOnly) add("($NATIONAL)")
+            add("${request.fromYear}:${request.toYear}[dp]")
+        }.joinToString(" AND ") + " NOT ($EXCLUDED)"
+    }
+}

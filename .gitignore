@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.iml
+*.jks
+*.keystore
+# Yalnızca standart parolalı DEBUG anahtarı: her derlemede aynı imza için gerekli.
+!/app/debug.keystore

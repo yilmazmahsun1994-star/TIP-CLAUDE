@@ -1,0 +1,4 @@
+<resources>
+    <color name="launcher_background">#0B5C6B</color>
+    <style name="Theme.KlinikKanit" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
