@@ -19,22 +19,25 @@ object TranslationCheck {
     private const val SMALL = 12
 
     private val units = mapOf(
-        "mg" to Regex("(?<![A-Za-z])mg(?![A-Za-z])|miligram"),
-        "mikrogram" to Regex("(?<![A-Za-z])(?:mcg|μg|µg|ug)(?![A-Za-z])|mikrogram"),
+        "mg" to Regex("(?<!\\p{L})mg(?!\\p{L})|miligram"),
+        "mikrogram" to Regex("(?<!\\p{L})(?:mcg|μg|µg|ug)(?!\\p{L})|mikrogram"),
         "g" to Regex("(?<=\\d)[\\s-]?(?:g|gr)(?![A-Za-zçğıöşüÇĞİÖŞÜ])|(?<=\\d)[\\s-]?gram"),
-        "mL" to Regex("(?<![A-Za-z])m[lL](?![A-Za-z])|mililitre"),
-        "mmol" to Regex("(?<![A-Za-z])mmol|milimol"),
-        "mEq" to Regex("(?i)(?<![A-Za-z])meq|miliekivalan"),
-        "kg" to Regex("(?<![A-Za-z])kg(?![A-Za-z])|kilogram"),
-        "ünite" to Regex("(?<![A-Za-z])(?:IU|IÜ|U|[Uu]nits?|[Üü]nite\\p{L}*)(?!\\p{L})"),
+        "mL" to Regex("(?<!\\p{L})m[lL](?!\\p{L})|mililitre"),
+        "mmol" to Regex("(?<!\\p{L})mmol|milimol"),
+        "mEq" to Regex("(?i)(?<!\\p{L})meq|miliekivalan"),
+        "kg" to Regex("(?<!\\p{L})kg(?!\\p{L})|kilogram"),
+        "ünite" to Regex("(?<!\\p{L})(?:IU|IÜ|U|[Uu]nits?|[Üü]nite\\p{L}*|[Bb]irim\\p{L}*)(?!\\p{L})"),
     )
 
     private val negativeSource = rx("\\b(not|cannot|no|never|without|avoid\\w*|against|contraindicat\\w*|neither|nor|non-?inferior\\w*)\\b")
     private val negativeTurkish = rx(
-        "değil|\\byok|bulunma[dy]|olmadan|olmaks[ıi]z|kaç[ıi]n|kontrendike|karşı|aleyh|hiçbir|asla|\\bne\\b.+\\bne\\b|" +
-            "s[ıiuü]z(?!l[ıi]k oran)|m[ae]z|(?<!ta)m[ae]m[ae]|m[ae]d[ıi](?:r|lar|ler|ğ\\p{L}*)?(?!\\p{L})|" +
+        "değil|\\byok|bulunma[dy]|olmadan|olmaks[ıi]z|kaç[ıi]n|kontrendike|karşı(?!la)|aleyh|hiçbir|asla|\\bne\\b.+\\bne\\b|" +
+            "(?<!olum)(?<!kesinti)s[ıiuü]z(?!l[ıi]k oran)|m[ae]z|(?<!ta)m[ae]m[ae]|m[ae]d[ıi](?:r|lar|ler|ğ\\p{L}*)?(?!\\p{L})|" +
             "m[ae]m[ıi]ş|m[ae]y[ae](?:n|c|r)|m[ıiuü]yor|m[ae]d[ae]n|engel|yasak|inferior",
     )
+    private val noDifference = rx("\\bno (?:\\w+ ){0,2}(?:difference|effect|increase|decrease|reduction|association|benefit|evidence)")
+    private val doubleNegative = rx("\\byok\\b(?! ?(?:tu|tur)).*m[ae]d[ıi](?!\\p{L})")
+
     /** Olumsuz çekim gerektirebilecek her İngilizce ifade; hiçbiri yoksa Türkçedeki olumsuz fiil motorun eklemesidir. */
     private val anyNegativeSource = rx(
         "\\b(not|cannot|no|none|never|without|avoid\\w*|against|contraindicat\\w*|neither|nor|non\\w*|un\\w+|in(?:suffic|adequa|effect|eligib|consist|conclus|capab|toler|complete)\\w*|" +
@@ -68,15 +71,20 @@ object TranslationCheck {
             if (inSource != null && inTurkish == null) add(wordAt(source, inSource)) else if (inSource == null && inTurkish != null) add(wordAt(translated, inTurkish))
         }
         for ((english, turkish) in required) english.find(source)?.let { if (!turkish.containsMatchIn(translated)) add(wordAt(source, it)) }
+        if (forOrAgainst.containsMatchIn(source) && !bothSides.containsMatchIn(translated)) add("for or against")
         val sound = DrugLexicon.sound(QueryBuilder.fold(translated))
-        DrugLexicon.find(source).map { it.name }.distinct().filter { name -> name.length >= 6 && name.all { it in 'a'..'z' } && name !in elements }
-            .filterNot { DrugLexicon.sound(it).dropLast(1) in sound }.forEach(::add)
+        DrugLexicon.find(source).filter { hit -> hit.name.length >= 6 && hit.name.all { it in 'a'..'z' } && hit.name !in elements }
+            // "salbutamol" sözlükte "albuterol" adıyla durur; çeviride ikisinden biri yeterlidir.
+            .filterNot { hit -> listOf(hit.name, source.substring(hit.start, hit.end)).any { DrugLexicon.sound(it).dropLast(1) in sound } }
+            .map { it.name }.distinct().forEach(::add)
         val letters = QueryBuilder.fold(translated).filter(Char::isLetterOrDigit)
         abbreviation.findAll(source).map { it.value }.distinct()
             .filter { it.uppercase() !in translatedAbbreviations && it != it.uppercase().takeIf { word -> word.length > 6 } }
             .filterNot { QueryBuilder.fold(it).removeSuffix("s") in letters }.forEach(::add)
     }.distinct()
 
+    private val forOrAgainst = rx("\\bfor or against\\b")
+    private val bothSides = rx("lehin|(?:öneri|tavsiye)(?:de)? (?:bulun|yap|ver|oluştur|geliştir)")
     private val elements = setOf("calcium", "magnesium", "lithium", "albumin", "ferric", "dextrose")
 
     private fun wordAt(text: String, match: MatchResult): String {
@@ -86,7 +94,7 @@ object TranslationCheck {
 
     private val upSource = rx("\\b(increas\\w*|higher|elevat\\w*|raised?|greater|more frequent\\w*)\\b")
     private val downSource = rx("\\b(decreas\\w*|reduc\\w*|lower\\w*|declin\\w*|fewer|less)\\b")
-    private val upTurkish = rx("\\bart(?!er)|yüksel|yüksek|fazla|büyük|çoğal|çok")
+    private val upTurkish = rx("\\bart(?!er)|yüksel|yüksek|fazla|büyük|çoğal|çok(?! (?:düşük|yüksek|merkez))|daha sık")
     private val downTurkish = rx("azal|düş|indir|küçül|\\baz\\b|gerile|eksil")
 
     fun warnings(source: String, translated: String): List<String> = buildList {
@@ -95,13 +103,14 @@ object TranslationCheck {
         if (lost.isNotEmpty() || added.isNotEmpty()) add("sayılar özgün metinle aynı değil")
         if (units.values.any { it.findAll(source).count() != it.findAll(translated).count() }) add("birimler özgün metinle aynı değil")
         if (negativeSource.containsMatchIn(source) && !negativeTurkish.containsMatchIn(translated)) add("olumsuzluk ifadesi kaybolmuş olabilir")
+        if (noDifference.containsMatchIn(source) && doubleNegative.containsMatchIn(translated)) add("çift olumsuzluk anlamı tersine çevirmiş olabilir")
         if (!anyNegativeSource.containsMatchIn(source) && strongNegativeTurkish.containsMatchIn(translated)) add("özgün metinde olmayan bir olumsuzluk eklenmiş olabilir")
         lostTerms(source, translated).takeIf { it.isNotEmpty() }?.let { add("terim değişmiş olabilir: ${it.joinToString()}") }
         val up = upSource.containsMatchIn(source)
         val down = downSource.containsMatchIn(source)
         val turkishUp = upTurkish.containsMatchIn(translated)
         val turkishDown = downTurkish.containsMatchIn(translated)
-        if ((up && !down && turkishDown && !turkishUp) || (down && !up && turkishUp && !turkishDown)) add("artış/azalış yönü değişmiş olabilir")
+        if ((up && !turkishUp) || (down && !turkishDown)) add("artış/azalış yönü değişmiş veya kaybolmuş olabilir")
         if (source.length > 60 && translated.length !in source.length / 3..source.length * 5 / 2) add("çeviri eksik veya fazla olabilir")
     }
 

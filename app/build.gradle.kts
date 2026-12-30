@@ -57,7 +57,11 @@ android {
         listOf("test", "androidTest").forEach { getByName(it).kotlin.directories.add("src/sharedTest/java") }
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Robolectric'in Android dosyaları da aynadan iner.
+        unitTests.all { it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2") }
+    }
 }
 
 dependencies {

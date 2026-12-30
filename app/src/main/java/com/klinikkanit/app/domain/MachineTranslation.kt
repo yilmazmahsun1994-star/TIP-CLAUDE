@@ -40,6 +40,8 @@ object MachineTranslation {
         Regex("\\be\\.?g\\.?,? ") to "for example ", Regex("\\bi\\.?e\\.?,? ") to "that is ",
         Regex("(?<=mg|mcg|g)/d\\b") to "/day",
         rx("\\bfirst-line\\b") to "first choice", rx("\\bsecond-line\\b") to "second choice",
+        // Motor "for or against"ı yalnızca "karşı" diye çeviriyor; eş anlamlı, tarafsız biçimi verilir.
+        rx("\\bto recommend for or against\\b") to "to make a recommendation about",
         rx("\\ball-cause (death|mortality)\\b") to "overall $1",
         rx("\\badverse events?\\b") to "side effects",
         rx("\\bcardiac arrest\\b") to "heart arrest",

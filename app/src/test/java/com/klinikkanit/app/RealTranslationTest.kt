@@ -16,7 +16,20 @@ class RealTranslationTest {
         flagged("REALIZE-K is the first trial to evaluate whether SZC can enable rapid MRA optimization.", "Realize-K, SZC'nin hızlı MRA optimizasyonunu sağlayamayacağını değerlendiren ilk denemedir.")
         flagged("MRAs reduce this risk in patients with HFrEF.", "MRA'lar HFFR'li hastalarda bu riski azaltır.")
         flagged("In 2 patients finerenone was stopped.", "2 hastada finernenon durduruldu.")
+        flagged("The rate of serious adverse events was not significantly higher with the salt substitute than with regular salt.", "Ciddi olumsuz olayların oranı, tuz ikamesi ile normal tuzdan.")
+        flagged("There is insufficient evidence to recommend for or against intravenous bicarbonate.", "İntravenöz bikarbonata karşı tavsiye edilecek kanıtlar yoktur.")
+        flagged("No difference in potassium reduction was detected.", "Potasyum azaltma farkı yok olarak tanımlanmadı.")
+        flagged("All MRAs increased hyperkalaemia versus placebo.", "Tüm MRA'lar plaseboya karşı hiperkalemi.")
         flagged("(95% CI: 1.88-2.27) was observed.", "(%95 GA: 1.88-277) gözlendi.")
+    }
+
+    @Test fun `dogru ceviri bosuna isaretlenmez`() {
+        fun clean(source: String, translated: String) = assertEquals(emptyList<String>(), TranslationCheck.warnings(source, translated))
+        clean("Patients received standard (10 units) insulin.", "Hastalar standart (10 birim) insülin aldı.")
+        clean("The drug lowered albuminuria dose-dependently.", "İlaç albüminüriyi doza bağımlı olarak düşürdü.")
+        clean("Inhaled salbutamol reduced potassium.", "Solunan salbutamol potasyumu azalttı.")
+        clean("Hypotension did not differ between groups compared with placebo.", "Hipotansiyon plaseboya kıyasla gruplar arasında farklılık göstermedi.")
+        clean("Verapamil should not be used along with dantrolene.", "Verapamil dantrolen ile birlikte kullanılmamalıdır.")
     }
 
     @Test fun `istatistik parantezi motora verilmez ve yerine konur`() = runBlocking {
