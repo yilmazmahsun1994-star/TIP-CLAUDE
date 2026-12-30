@@ -7,6 +7,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
+import com.klinikkanit.app.domain.MachineTranslation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -19,6 +20,9 @@ interface TranslationEngine {
     /** Bir seferde [translate]'e verilecek en fazla cümle. */
     val batchSize: Int
 
+    /** Genel amaçlı motor: doz içeren cümlelerde özgün metin her zaman açık gösterilir. */
+    val rough: Boolean get() = false
+
     /** İlk kullanımda gereken hazırlık (model indirme). */
     suspend fun prepare() {}
 
@@ -30,6 +34,7 @@ interface TranslationEngine {
 class OnDeviceTranslation : TranslationEngine {
     override val name = "Google Çeviri (cihazda)"
     override val batchSize = 1
+    override val rough = true
 
     private val translator: Translator by lazy {
         Translation.getClient(
@@ -47,7 +52,7 @@ class OnDeviceTranslation : TranslationEngine {
 
     override suspend fun translate(texts: List<String>): List<String?> = texts.map { text ->
         try {
-            translator.translate(text).await().takeIf { it.isNotBlank() }
+            MachineTranslation.translate(text) { translator.translate(it).await() }.takeIf { it.isNotBlank() }
         } catch (_: MlKitException) {
             null
         }

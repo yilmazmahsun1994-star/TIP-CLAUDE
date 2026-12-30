@@ -1,11 +1,11 @@
 package com.klinikkanit.app.domain
 
-/** [warnings] boş değilse çeviri denetimden geçmemiştir; ekranda özgün metin de açık gösterilir. */
-data class Translated(val text: String, val warnings: List<String> = emptyList())
+/** [warnings] boş değilse çeviri denetimden geçmemiştir; o durumda ve [showSource] true iken özgün metin de açık gösterilir. */
+data class Translated(val text: String, val warnings: List<String> = emptyList(), val showSource: Boolean = false)
 
 /**
- * Makine çevirisini özgün cümleyle karşılaştırır. Klinikte en tehlikeli üç çeviri hatasını arar:
- * değişen/kaybolan sayı veya birim, kaybolan olumsuzluk ("should not be used") ve ters dönen etki yönü.
+ * Makine çevirisini özgün cümleyle karşılaştırır. Klinikte en tehlikeli çeviri hatalarını arar:
+ * değişen/kaybolan sayı veya birim, kaybolan ya da eklenen olumsuzluk, ters dönen etki yönü; ayrıca değişen terim, ilaç adı ve kısaltma.
  * Geçmesi çevirinin doğru olduğunu kanıtlamaz; kalması özgün metnin okunması gerektiğini gösterir.
  */
 object TranslationCheck {
@@ -35,6 +35,55 @@ object TranslationCheck {
             "s[ıiuü]z(?!l[ıi]k oran)|m[ae]z|(?<!ta)m[ae]m[ae]|m[ae]d[ıi](?:r|lar|ler|ğ\\p{L}*)?(?!\\p{L})|" +
             "m[ae]m[ıi]ş|m[ae]y[ae](?:n|c|r)|m[ıiuü]yor|m[ae]d[ae]n|engel|yasak|inferior",
     )
+    /** Olumsuz çekim gerektirebilecek her İngilizce ifade; hiçbiri yoksa Türkçedeki olumsuz fiil motorun eklemesidir. */
+    private val anyNegativeSource = rx(
+        "\\b(not|cannot|no|none|never|without|avoid\\w*|against|contraindicat\\w*|neither|nor|non\\w*|un\\w+|in(?:suffic|adequa|effect|eligib|consist|conclus|capab|toler|complete)\\w*|" +
+            "ir\\w+ible|dis\\w+|fail\\w*|lack\\w*|absen\\w*|prevent\\w*|rare\\w*|refractory|only|few|except|unless|however|limited|remain\\w*|before|until|rather|instead|free|similar|although)\\b|n't\\b",
+    )
+    private val strongNegativeTurkish = rx("m[ae]d[ıi](?:lar|ler|ğ\\p{L}*)?(?!\\p{L})|m[ae]m[ıi]ş|(?<!ta)m[ae]m[ae]l[ıi]|[ae]m[ae]y[ae]|m[ae]z(?!\\p{L})|değil")
+
+    /** Zıddıyla karışan veya cümlenin anlamını taşıyan terimler: İngilizcede varsa Türkçede de, yoksa Türkçede de olmamalıdır. */
+    private val paired = listOf(
+        "hyperkal" to "hiperkal", "hypokal" to "hipokal", "hypernatr" to "hipernatr", "hyponatr" to "hiponatr", "hyperglyc" to "hiperglis", "hypoglyc" to "hipoglis",
+        "hypercalc" to "hiperkals", "hypocalc" to "hipokals", "hyperphosph" to "hiperfosf", "hypophosph" to "hipofosf", "hyperthyroid" to "hipertiroid",
+        "hypothyroid" to "hipotiroid", "hypertherm" to "hiperterm", "hypotherm" to "hipoterm", "tachycard" to "taşikard", "bradycard" to "bradikard",
+    ).map { (english, turkish) -> rx(english) to rx(turkish) }
+    private val required = listOf(
+        "hypertens" to "hipertans|yüksek (?:tansiyon|kan basınc)", "hypotens" to "hipotans|düşük (?:tansiyon|kan basınc)",
+        "\\bsystolic" to "sistolik", "\\bdiastolic" to "diyastolik|diastolik", "mortality|\\bdeaths?\\b" to "mortalite|ölüm|ölen",
+        "bleed|hemorrhag|haemorrhag" to "kanama|hemoraji", "dialysis" to "diyaliz", "\\bintravenous" to "intravenöz|damar|\\biv\\b", "\\boral(?:ly)?\\b" to "oral|ağız",
+        "subcutaneous" to "subkutan|deri alt|cilt alt", "intramuscular" to "intramusk|kas iç", "pregnan" to "gebe|hamile", "\\bchildren\\b" to "çocuk|pediatr",
+        "contraindicat" to "kontrendik", "sepsis" to "sepsis", "\\bshock\\b" to "şok", "\\bstrokes?\\b" to "inme|felç", "potassium" to "potasyum", "sodium" to "sodyum",
+        "\\bcalcium" to "kalsiyum", "magnesium" to "magnezyum",
+    ).map { (english, turkish) -> rx(english) to rx(turkish) }
+
+    /** "HFrEF", "SGLT-2", "RAASi" gibi adlar; ölçü kısaltmaları tabloyla çevrildiği için dışarıda kalır. */
+    private val abbreviation = Regex("(?<![A-Za-z])[A-Za-z]*[A-Z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*")
+    private val translatedAbbreviations = setOf("CI", "CRI", "CIS", "CRIS", "OR", "AOR", "HR", "AHR", "RR", "ARR", "IV", "IU", "RCT", "RCTS", "VS", "PH")
+
+    private fun lostTerms(source: String, translated: String): List<String> = buildList {
+        for ((english, turkish) in paired) {
+            val inSource = english.find(source)
+            val inTurkish = turkish.find(translated)
+            if (inSource != null && inTurkish == null) add(wordAt(source, inSource)) else if (inSource == null && inTurkish != null) add(wordAt(translated, inTurkish))
+        }
+        for ((english, turkish) in required) english.find(source)?.let { if (!turkish.containsMatchIn(translated)) add(wordAt(source, it)) }
+        val sound = DrugLexicon.sound(QueryBuilder.fold(translated))
+        DrugLexicon.find(source).map { it.name }.distinct().filter { name -> name.length >= 6 && name.all { it in 'a'..'z' } && name !in elements }
+            .filterNot { DrugLexicon.sound(it).dropLast(1) in sound }.forEach(::add)
+        val letters = QueryBuilder.fold(translated).filter(Char::isLetterOrDigit)
+        abbreviation.findAll(source).map { it.value }.distinct()
+            .filter { it.uppercase() !in translatedAbbreviations && it != it.uppercase().takeIf { word -> word.length > 6 } }
+            .filterNot { QueryBuilder.fold(it).removeSuffix("s") in letters }.forEach(::add)
+    }.distinct()
+
+    private val elements = setOf("calcium", "magnesium", "lithium", "albumin", "ferric", "dextrose")
+
+    private fun wordAt(text: String, match: MatchResult): String {
+        val start = text.substring(0, match.range.first).takeLastWhile { it.isLetter() }
+        return start + text.substring(match.range.first).takeWhile { it.isLetter() }
+    }
+
     private val upSource = rx("\\b(increas\\w*|higher|elevat\\w*|raised?|greater|more frequent\\w*)\\b")
     private val downSource = rx("\\b(decreas\\w*|reduc\\w*|lower\\w*|declin\\w*|fewer|less)\\b")
     private val upTurkish = rx("\\bart(?!er)|yüksel|yüksek|fazla|büyük|çoğal|çok")
@@ -46,6 +95,8 @@ object TranslationCheck {
         if (lost.isNotEmpty() || added.isNotEmpty()) add("sayılar özgün metinle aynı değil")
         if (units.values.any { it.findAll(source).count() != it.findAll(translated).count() }) add("birimler özgün metinle aynı değil")
         if (negativeSource.containsMatchIn(source) && !negativeTurkish.containsMatchIn(translated)) add("olumsuzluk ifadesi kaybolmuş olabilir")
+        if (!anyNegativeSource.containsMatchIn(source) && strongNegativeTurkish.containsMatchIn(translated)) add("özgün metinde olmayan bir olumsuzluk eklenmiş olabilir")
+        lostTerms(source, translated).takeIf { it.isNotEmpty() }?.let { add("terim değişmiş olabilir: ${it.joinToString()}") }
         val up = upSource.containsMatchIn(source)
         val down = downSource.containsMatchIn(source)
         val turkishUp = upTurkish.containsMatchIn(translated)

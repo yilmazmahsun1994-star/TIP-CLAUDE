@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.klinikkanit.app.data.ServiceException
 import com.klinikkanit.app.data.TranslationEngine
 import com.klinikkanit.app.domain.Agreement
+import com.klinikkanit.app.domain.DoseExtractor
 import com.klinikkanit.app.domain.EvidenceReport
 import com.klinikkanit.app.domain.StudyType
 import com.klinikkanit.app.domain.Translated
@@ -89,7 +90,7 @@ class TranslationStore(private val scope: CoroutineScope, private val engine: ()
                     batch = queue.take(engine.batchSize)
                     queue -= batch.toSet()
                     val translated = engine.translate(batch)
-                    results += withContext(Dispatchers.Default) { batch.zip(translated) { source, text -> source to check(source, text) } }
+                    results += withContext(Dispatchers.Default) { batch.zip(translated) { source, text -> source to check(source, text, engine.rough) } }
                     batch = emptyList()
                 }
                 status = Status.Idle
@@ -101,8 +102,12 @@ class TranslationStore(private val scope: CoroutineScope, private val engine: ()
         }
     }
 
-    private fun check(source: String, translated: String?): Translated =
-        if (translated == null) Translated(source, listOf("bu cümle çevrilemedi")) else Translated(translated, TranslationCheck.warnings(source, translated))
+    private fun check(source: String, translated: String?, rough: Boolean): Translated =
+        if (translated == null) {
+            Translated(source, listOf("bu cümle çevrilemedi"))
+        } else {
+            Translated(translated, TranslationCheck.warnings(source, translated), showSource = rough && DoseExtractor.containsDose(source))
+        }
 }
 
 data class TranslationView(val store: TranslationStore?, val turkish: Boolean)
@@ -143,10 +148,10 @@ fun Bilingual(text: String, style: TextStyle, prefix: String = "") {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (open || suspicious) {
+        if (open || suspicious || result.showSource) {
             Text(text, style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!suspicious && result.text != text) Link(if (open) "Özgün metni gizle" else "Özgün metin") { open = !open }
+        if (!suspicious && !result.showSource && result.text != text) Link(if (open) "Özgün metni gizle" else "Özgün metin") { open = !open }
     }
 }
 

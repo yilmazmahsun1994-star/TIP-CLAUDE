@@ -53,13 +53,14 @@ object ClinicalSummary {
             "were randomi[sz]ed to|randomly assigned|(?:primary|secondary) (?:safety |efficacy )?(?:outcome|end ?point)s? (?:was|were|included|of))\\b",
     )
     private val conclusion = rx("conclusion|interpretation|relevance")
+    private val funding = rx("^\\(?(?:funded|supported|sponsored) by\\b")
 
     data class Located(val quote: Quote, val fullText: Boolean, val background: Boolean)
 
     fun quotes(article: Article): List<Located> {
         fun List<TextSection>.toQuotes(origin: String, full: Boolean) = flatMap { section ->
             val location = if (section.label.isNullOrBlank()) origin else "$origin · ${section.label}"
-            Sentences.split(section.text)
+            Sentences.split(section.text).filterNot(funding::containsMatchIn)
                 .filter { it.length in 25..700 && it.last() in ".?!)]”\"" } // noktasız satırlar başlık veya tablo artığıdır
                 .map { Located(Quote(it, article, location), full, section.label?.let(background::containsMatchIn) == true) }
         }

@@ -22,20 +22,32 @@ Yeni sürüm eskisinin üzerine kurulur. Artifact'ler 90 gün saklanır; süresi
 | Crossref | DOI'nin gerçekten o makaleye ait olduğunun doğrulanması, geri çekme denetimi |
 | OpenAlex (isteğe bağlı) | Atıf sayısı ve ikinci geri çekme denetimi; ücretsiz anahtar ister |
 
-**Uydurma önleme:** Uygulamada metin üreten yapay zekâ yoktur. Cümleler kaynaktan birebir seçilir; n, p, güven aralığı, NNT ve GRADE yalnızca metinde açıkça yazıyorsa gösterilir. Veri yoksa "doğrulanmış güncel veri bulunamadı" yazılır. Geri çekilmiş yayınlar özete alınmaz.
+**Uydurma önleme:** Özet ve karşılaştırma ekranlarındaki cümleler kaynaktan seçilir; n, p, güven aralığı, NNT ve GRADE yalnızca metinde açıkça yazıyorsa gösterilir. Veri yoksa "doğrulanmış güncel veri bulunamadı" yazılır. Geri çekilmiş yayınlar özete alınmaz.
+
+**Türkçe çeviri:** Google ML Kit ile cihazda, ücretsiz yapılır; ilk aramada yaklaşık 30 MB'lık dil modeli iner. Etki büyüklüğü ve kanıt düzeyi kalıpları sabit tabloyla çevrilir. Her çeviri özgün cümleyle karşılaştırılır: sayı veya birim değişmişse, olumsuzluk kaybolmuşsa ya da artış/azalış yönü dönmüşse uyarı çıkar ve özgün cümle açık gösterilir. Bu denetim anlam hatalarının hepsini yakalamaz. Özgün cümle her kartta tek dokunuşla açılır; sağ üstteki düğme tüm ekranı İngilizceye çevirir.
+
+**Klinik Asistan** (sağ alttaki düğme):
+
+| | Anahtarsız | Claude API anahtarıyla |
+|---|---|---|
+| Yanıt | Soruyla ilgili kaynak cümleleri ve çevirileri | Aynı kaynaklardan derlenmiş Türkçe ifadeler |
+| Ücret | Yok | Anthropic hesabından, kullanım kadar |
+| Dışarı giden | Yalnızca PubMed araması | Soru ve kaynak cümleleri Anthropic'e gider |
+
+Claude'a yalnızca bulunan cümleler verilir. Kaynak numarası olmayan ya da atıf verdiği cümlede geçmeyen bir sayı veya birim içeren ifade gösterilmeden atılır. İfadenin anlamı otomatik denetlenemez; altındaki kaynak cümleyi okuyun.
 
 **Çapraz doğrulama:** Aynı ilaç ve birim için dozlar, aynı ilaç ve sonlanım için etki yönü karşılaştırılır. "Mutabakat" en az 3 bağımsız kaynak gerektirir; ortak ilk/son yazarlı veya aynı kurumlu yayınlar tek kaynak sayılır. Başka bir ilaçla karşılaştıran veya birleşik sonlanım bildiren cümlelerden etki yönü çıkarılmaz.
 
 ### Bilinen sınırlar
 
-- Alıntılar kaynağın dilindedir (çoğunlukla İngilizce); dozlarda çeviri hatası riski alınmamıştır.
+- Cihazdaki çeviri genel amaçlıdır; tıbbi terimlerde hatalı veya kaba olabilir. Ayarlar'dan çeviriler Claude'a verilebilir (ücretli).
 - UpToDate, Sağlık Bakanlığı ve kurum sitelerinin ücretsiz resmî API'si yoktur: uygulama bunları okumaz, yalnızca bağlantı verir. Kılavuzlar PubMed'de dizinlendikleri ölçüde bulunur.
 - Sınıflama ve karşılaştırma kural tabanlıdır; endikasyon ve popülasyon farkını değerlendirmez. Bir meta-analiz ile içerdiği RCT bağımsız sayılabilir.
 - Türkçe terimler [sözlükle](app/src/main/java/com/klinikkanit/app/domain/ClinicalDictionary.kt) çevrilir; sözlükte olmayan sözcük ekranda bildirilir.
 
 ## API anahtarları (isteğe bağlı)
 
-En güvenlisi, uygulamadaki **Ayarlar** bölümüne girmektir; anahtar yalnızca cihazda kalır.
+En güvenlisi, uygulamadaki **Ayarlar** bölümüne girmektir; anahtar yalnızca cihazda kalır. Claude anahtarı yalnızca oradan girilir, derlemeye gömülemez.
 
 Derlemeye gömmek için `NCBI_API_KEY` ve `OPENALEX_API_KEY` adlarıyla **Settings → Secrets and variables → Actions** altına ekleyin. Bu depo herkese açık olduğundan APK'yı indiren biri gömülü anahtarı çıkarabilir.
 

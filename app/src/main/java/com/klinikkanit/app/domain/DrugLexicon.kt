@@ -44,7 +44,7 @@ object DrugLexicon {
     """.trim().split(Regex("\\s+")).toSet()
 
     /** Türkçe yazılışı İngilizceye bağlayan ortak ses biçimi: "seftriakson" ve "ceftriaxone" → "seftriakson". */
-    private fun sound(word: String): String = word.lowercase()
+    internal fun sound(word: String): String = word.lowercase()
         .replace("ph", "f").replace("th", "t").replace("x", "ks").replace("ck", "k").replace(Regex("c(?=[eiy])"), "s")
         .replace('c', 'k').replace('y', 'i').replace('w', 'v').replace(Regex("(.)\\1"), "$1").removeSuffix("e")
 
